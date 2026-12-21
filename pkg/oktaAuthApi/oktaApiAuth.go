@@ -44,7 +44,7 @@ func mfaFailedError(ftype string) error {
 	switch ftype {
 	case "TOTP":
 		return authApi.ErrTOTPFailed
-	case "push":
+	case "push", "Push":
 		return authApi.ErrPushFailed
 	default:
 		return fmt.Errorf("%s MFA failed", ftype)
