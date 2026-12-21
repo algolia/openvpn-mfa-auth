@@ -56,7 +56,7 @@ Build requirements:
 - golang (>= 1.26)
 - make
 
-If you have a default OpenVPN setup, where plugins are stored in `/usr/lib/openvpn/plugins` and configuration files are stored in `/etc/auth-validator`, then you can use the `make install` command to install the OpenVPN Auth plugin:
+If you have a default OpenVPN setup, where plugins are stored in `/usr/lib/openvpn/plugins` and configuration files are stored in `/etc/openvpn-mfa-auth`, then you can use the `make install` command to install the OpenVPN Auth plugin:
 
 ```shell
 sudo make install
@@ -90,11 +90,11 @@ If you have a custom setup, follow the instructions below to install the C plugi
 
 #### Manually installing the C Plugin
 
-To manually install the C plugin, copy the `build/openvpn-plugin-auth.so` file to the location where your OpenVPN plugins are stored and the `libauth-validator.so` file to your system libdir.
+To manually install the C plugin, copy the `build/openvpn-plugin-mfa-auth.so` file to the location where your OpenVPN plugins are stored and the `libopenvpn-mfa-auth.so` file to your system libdir.
 
 #### Manually installing the Golang binary
 
-To manually install the binary, copy the `auth-validator` to your system bin dir; the `pinset.cfg`, and `api.ini` files to the location where your OpenVPN plugin scripts are stored.
+To manually install the binary, copy the `openvpn-mfa-auth` binary to your system bin dir; the `pinset.cfg`, and `api.ini` files to the location where your OpenVPN plugin scripts are stored.
 
 ## Make sure that OpenVPN has a tempory directory
 
@@ -115,7 +115,7 @@ The OpenVPN Auth plugin is configured using the `api.ini` file. You **must** upd
 If you installed the OpenVPN Auth plugin to the default location, run this command to edit your configuration file.
 
 ```shell
-sudo $EDITOR /etc/auth-validator/api.ini
+sudo $EDITOR /etc/openvpn-mfa-auth/api.ini
 ```
 > :warning: As this file contains your auth provider credentials, please ensure it has limited permissions (should only be readable by root or the user running OpenVPN) !
 
@@ -138,7 +138,7 @@ For Okta and Auth0, `MFAPushMaxRetries` and `MFAPushDelaySeconds` must both be g
 Set up OpenVPN to call the Auth plugin by adding the following lines to your OpenVPN `server.conf` configuration file:
 
 ```ini
-plugin openvpn-plugin-auth.so
+plugin openvpn-plugin-mfa-auth.so
 tmp-dir "/etc/openvpn/tmp"
 ```
 
@@ -147,7 +147,7 @@ This method is considered the safest as no credential is exported to a process e
 
 ## Resource usage and DoS protections
 
-Each deferred authentication attempt starts a short-lived worker process. The worker maps `libauth-validator.so` (about 13 MB on disk, with text and read-only pages shared via the kernel page cache), then uses roughly 15-20 MB of private memory while authenticating. Push MFA attempts can keep a worker alive for `MFAPushMaxRetries * MFAPushDelaySeconds` seconds.
+Each deferred authentication attempt starts a short-lived worker process. The worker maps `libopenvpn-mfa-auth.so` (about 13 MB on disk, with text and read-only pages shared via the kernel page cache), then uses roughly 15-20 MB of private memory while authenticating. Push MFA attempts can keep a worker alive for `MFAPushMaxRetries * MFAPushDelaySeconds` seconds.
 
 Because OpenVPN invokes the plugin for every authentication attempt, an unauthenticated peer can cause worker processes and outbound provider API calls. Limit exposure at the OpenVPN and OS layers:
 
@@ -167,9 +167,9 @@ hand-window 30
 
 ## Do not compress or pack plugin artifacts
 
-The build already strips symbols and debug information (`-s -w`). Do not apply UPX or other runtime compression/packing to `libauth-validator.so`, `auth-validator`, or `openvpn-plugin-auth.so`:
+The build already strips symbols and debug information (`-s -w`). Do not apply UPX or other runtime compression/packing to `libopenvpn-mfa-auth.so`, `openvpn-mfa-auth`, or `openvpn-plugin-mfa-auth.so`:
 
-- The deferred worker loads `libauth-validator.so` per authentication. A packed shared object must be decompressed per worker into private memory instead of sharing file-backed pages through the page cache, increasing CPU and memory use.
+- The deferred worker loads `libopenvpn-mfa-auth.so` per authentication. A packed shared object must be decompressed per worker into private memory instead of sharing file-backed pages through the page cache, increasing CPU and memory use.
 - Packing can break Go c-shared relocations/runtime metadata and ELF hardening (RELRO/NX) and makes `dlopen` failures harder to diagnose.
 - The on-disk 13 MB size is not copied per login; keeping the artifact uncompressed is faster and more memory-efficient under concurrency.
 
@@ -179,7 +179,7 @@ Set up OpenVPN to call the Golang binary by adding the following lines to your O
 
 ```ini
 # "via-file" method
-auth-user-pass-verify /usr/bin/auth-validator via-file
+auth-user-pass-verify /usr/bin/openvpn-mfa-auth via-file
 tmp-dir "/etc/openvpn/tmp"
 ```
 > :exclamation: it is strongly advised when using the via file method, that the tmp-dir is located on a tmpfs filesystem (so that the user's credentials never reach the disk). Systemd can help for that:
@@ -192,7 +192,7 @@ sudo systemd-tmpfiles  --create /etc/tmpfiles.d/openvpn-tmp.conf
 
 ```ini
 # "via-env" method
-auth-user-pass-verify /usr/bin/auth-validator via-env
+auth-user-pass-verify /usr/bin/openvpn-mfa-auth via-env
 tmp-dir "/etc/openvpn/tmp"
 ```
 
@@ -206,18 +206,18 @@ Outputs have been designed to be easily parsable, you'll find 2 different format
 
 Before
 ```
-Thu Dec 21 03:41:28 2023 [auth-validator:4dd5f892-c51d-43bf-94c7-87b25b81707e](ERROR): Initpool failure
+Thu Dec 21 03:41:28 2023 [openvpn-mfa-auth:4dd5f892-c51d-43bf-94c7-87b25b81707e](ERROR): Initpool failure
 ```
 
 After
 ```
-Thu Dec 21 03:41:28 2023 [auth-validator:50bc833a-dcea-4337-9d73-41af17371c4e](INFO): [dade.murphy@example.com] Authenticating
+Thu Dec 21 03:41:28 2023 [openvpn-mfa-auth:50bc833a-dcea-4337-9d73-41af17371c4e](INFO): [dade.murphy@example.com] Authenticating
 ```
 
 A grok pattern could be:
 ```
 DATESTAMP_OKTA %{DAY} %{MONTH} %{MONTHDAY} %{TIME} %{YEAR}
-%{DATESTAMP_OKTA:timestamp} \[auth-validator:%{UUID:session_id}\]\(%{LOGLEVEL:level}\):(%{SPACE}\[((%{EMAILADDRESS:username})|(%{EMAILLOCALPART:username}))\])? %{GREEDYDATA:message}
+%{DATESTAMP_OKTA:timestamp} \[openvpn-mfa-auth:%{UUID:session_id}\]\(%{LOGLEVEL:level}\):(%{SPACE}\[((%{EMAILADDRESS:username})|(%{EMAILLOCALPART:username}))\])? %{GREEDYDATA:message}
 ```
 
 # Useful links

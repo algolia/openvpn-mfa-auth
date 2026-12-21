@@ -10,9 +10,9 @@ Guidance for coding agents working on the `v3` branch of this repository.
 
 ## Repository layout
 
-- `openvpn-plugin-auth.c`: C shared-object plugin loaded by OpenVPN. Forks a deferred worker, loads the Go c-shared library, and passes OpenVPN environment values to it.
-- `lib/libauth-validator.go`: Go c-shared library / cgo bridge. Exports `AuthValidatorV3` and defines the `PluginEnv` mapping.
-- `cmd/auth-validator/main.go`: standalone binary for OpenVPN script-plugin mode.
+- `openvpn-plugin-mfa-auth.c`: C shared-object plugin loaded by OpenVPN. Forks a deferred worker, loads the Go c-shared library, and passes OpenVPN environment values to it.
+- `lib/libopenvpn-mfa-auth.go`: Go c-shared library / cgo bridge. Exports `OpenVPNMfaAuth` and defines the `PluginEnv` mapping.
+- `cmd/openvpn-mfa-auth/main.go`: standalone binary for OpenVPN script-plugin mode.
 - `pkg/authApi/`: common `AuthApi` interface, `APIConfig`, `APIUserConfig`, `NormalizeURL`, TLS pinning in `ApiInitPool`, and `ParseError`.
 - `pkg/oktaAuthApi/`: Okta Authentication API provider: preauth, TOTP/Push factors, push polling, allowed groups, and Okta config parsing.
 - `pkg/duoAuthApi/`: Duo Authentication API provider: check/preauth, passcode auth, push device selection/fallback, and Duo config parsing.
@@ -29,8 +29,8 @@ Guidance for coding agents working on the `v3` branch of this repository.
 Requirements: Go `>= 1.26`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
 
 ```bash
-make plugin        # build build/libauth-validator.so and build/openvpn-plugin-auth.so
-make binary        # build build/auth-validator
+make plugin        # build build/libopenvpn-mfa-auth.so and build/openvpn-plugin-mfa-auth.so
+make binary        # build build/openvpn-mfa-auth
 make all           # binary + plugin
 make test          # Go tests with coverage
 make coverage      # build/coverage.html
@@ -60,13 +60,14 @@ Testing notes:
 - `OAtest.TLSValidPinset` / `TLSInvalidPinset` correspond to the test certificate.
 - Clean up temporary control files and environment variables with `t.Cleanup`/`t.Setenv`/`defer`.
 - `pkg/validator/validator_test.go` uses a `go:linkname` bridge to `getPool`; keep provider unexported `getPool` helpers available for tests.
-- `make cpp-lint` and `make gcc-analyzer` depend on `build/libauth-validator.so` because the build generates `build/libauth-validator.h`, which the C plugin includes.
+- `make cpp-lint` and `make gcc-analyzer` depend on `build/libopenvpn-mfa-auth.so` because the build generates `build/libopenvpn-mfa-auth.h`, which the C plugin includes.
 
 ## Configuration
 
 Default config search paths include:
 
-- `/etc/auth-validator/api.ini`
+- `/etc/openvpn-mfa-auth/api.ini`
+- `/etc/auth-validator/api.ini` (legacy fallback)
 - `/etc/okta-auth-validator/api.ini`
 - `/etc/openvpn/okta_openvpn.ini`
 - `/etc/okta_openvpn.ini`
@@ -76,7 +77,8 @@ Default config search paths include:
 
 Default pinset paths include:
 
-- `/etc/auth-validator/pinset.cfg`
+- `/etc/openvpn-mfa-auth/pinset.cfg`
+- `/etc/auth-validator/pinset.cfg` (legacy fallback)
 - `/etc/okta-auth-validator/pinset.cfg`
 - `/etc/openvpn/okta_pinset.cfg`
 - `/etc/okta_pinset.cfg`
@@ -141,7 +143,7 @@ Security and correctness invariants:
 - Exported OpenVPN entrypoints (`openvpn_plugin_min_version_required_v1`, `openvpn_plugin_open_v3`, `openvpn_plugin_func_v3`, `openvpn_plugin_close_v1`) are intentionally "unused" in the translation unit; keep their `// cppcheck-suppress unusedFunction` comments immediately before the function names. `make cpp-lint` uses `--inline-suppr`.
 - `make gcc-analyzer` runs `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wformat=2 -fanalyzer -Werror`; new C warnings are CI failures.
 - Do not suppress real dead code with file-wide cppcheck suppressions.
-- C code uses `libauth-validator.so`, generated `libauth-validator.h`, and exported symbol `AuthValidatorV3`; keep these names aligned with `lib/libauth-validator.go` and the Makefile.
+- C code uses `libopenvpn-mfa-auth.so`, generated `libopenvpn-mfa-auth.h`, and exported symbol `OpenVPNMfaAuth`; keep these names aligned with `lib/libopenvpn-mfa-auth.go` and the Makefile.
 
 ## Go conventions
 
@@ -150,6 +152,6 @@ Security and correctness invariants:
 - Cognito uses `github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider` with the shared pinned `ApiInitPool` client, `aws.AnonymousCredentials{}`, `aws.NopRetryer{}`, and `BaseEndpoint` constrained to an HTTPS origin. Never log tokens, passwords, ClientSecret or computed SECRET_HASH values; user-not-found and invalid-credentials errors share the same client-visible message to avoid username enumeration.
 - Keycloak uses standard Go `net/http` (no gocloak SDK) against the OIDC token endpoint with the shared pinned `ApiInitPool` client, disabled redirects, and no automatic retries. Never log tokens, passwords, OTP codes, or ClientSecret; keep Keycloak `invalid_grant` responses generic to avoid username/MFA-stage enumeration. Keep Keycloak OTP length configurable via `OTPLength` (6 or 8); other providers keep the shared 6-digit default. `MFARequired` verifies an `otp` value in the JWT `amr` claim (access or ID token); configure the Keycloak AMR protocol mapper and OTP reference value `otp` in deployments using it.
 - Use shared errors from `pkg/authApi` (`ErrPushFailed`, `ErrTOTPFailed`, `ErrMFAUnavailable`, `ErrMFARequired`, `ErrEnrollNeeded`, `ErrPreauthUnknownStatus`) where applicable; keep error strings lowercase and wrap underlying errors with `%w`.
-- Preserve the existing `[auth-validator:<session-uuid>]` log format and username attribution after `setLogUser`.
+- Preserve the existing `[openvpn-mfa-auth:<session-uuid>]` log format and username attribution after `setLogUser`.
 - Run `gofmt`, `go vet ./...`, and `golangci-lint run ./...` before committing.
 - Prefer `t.Setenv`/`t.Cleanup` in new tests; avoid leaking environment variables or temporary files between tests.
