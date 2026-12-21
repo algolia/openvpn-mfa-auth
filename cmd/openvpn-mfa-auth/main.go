@@ -23,7 +23,16 @@ import (
 
 type OpenVPNValidator = validator.OpenVPNValidator
 
+type validatorConfig struct {
+	configFile string
+	pinsetFile string
+}
+
 func run(argv []string) int {
+	return runWithConfig(argv, validatorConfig{})
+}
+
+func runWithConfig(argv []string, cfg validatorConfig) int {
 	fs := flag.NewFlagSet("openvpn-mfa-auth", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	debug := fs.Bool("d", false, "enable debugging")
@@ -45,6 +54,12 @@ func run(argv []string) int {
 		authValidator = validator.New("DEBUG")
 	default:
 		authValidator = validator.New()
+	}
+	if cfg.configFile != "" {
+		authValidator.SetConfigFile(cfg.configFile)
+	}
+	if cfg.pinsetFile != "" {
+		authValidator.SetPinsetFile(cfg.pinsetFile)
 	}
 
 	if res := authValidator.Setup(*deferred, args, nil); !res {

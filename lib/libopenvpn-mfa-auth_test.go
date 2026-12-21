@@ -41,11 +41,11 @@ Token: 12345
 	controlPath := filepath.Join(dir, "auth_control_file")
 	require.NoError(t, os.WriteFile(controlPath, nil, 0600))
 
-	RunValidator(&validator.PluginEnv{
+	runValidator(&validator.PluginEnv{
 		ControlFile: controlPath,
 		Username:    "user",
 		Password:    "pass",
-	})
+	}, configPath, pinsetPath)
 
 	content, err := os.ReadFile(controlPath)
 	require.NoError(t, err)

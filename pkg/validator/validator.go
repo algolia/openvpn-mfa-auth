@@ -71,6 +71,16 @@ func New(args ...string) *OpenVPNValidator {
 	return v
 }
 
+// SetConfigFile overrides the default api.ini search path.
+func (validator *OpenVPNValidator) SetConfigFile(path string) {
+	validator.configFile = path
+}
+
+// SetPinsetFile overrides the default pinset.cfg search path.
+func (validator *OpenVPNValidator) SetPinsetFile(path string) {
+	validator.pinsetFile = path
+}
+
 // Setup the validator depending on the way it's invoked
 func (validator *OpenVPNValidator) Setup(deferred bool, args []string, pluginEnv *PluginEnv) bool {
 	log.Trace().Msg("validator.Setup()")

@@ -22,14 +22,19 @@ func writeTestFile(t *testing.T, path, content string, mode os.FileMode) {
 func TestRunDeferredSetupFailureWritesControlFile(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0700))
-	t.Chdir(dir)
 
-	writeTestFile(t, filepath.Join(dir, "api.ini"), "[General]\nProvider: FAILS\n", 0600)
+	configPath := filepath.Join(dir, "api.ini")
+	writeTestFile(t, configPath, "[General]\nProvider: FAILS\n", 0600)
+	pinsetPath := filepath.Join(dir, "pinset.cfg")
+	writeTestFile(t, pinsetPath, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n", 0600)
 	control := filepath.Join(dir, "auth_control_file")
 	writeTestFile(t, control, "", 0600)
 	t.Setenv("auth_control_file", control)
 
-	assert.Equal(t, 0, run([]string{"--deferred"}))
+	assert.Equal(t, 0, runWithConfig([]string{"--deferred"}, validatorConfig{
+		configFile: configPath,
+		pinsetFile: pinsetPath,
+	}))
 	content, err := os.ReadFile(control)
 	require.NoError(t, err)
 	assert.Equal(t, "0", string(content))
@@ -38,9 +43,9 @@ func TestRunDeferredSetupFailureWritesControlFile(t *testing.T) {
 func TestRunDeferredMissingCredentialsWritesControlFile(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0700))
-	t.Chdir(dir)
 
-	writeTestFile(t, filepath.Join(dir, "api.ini"), `[General]
+	configPath := filepath.Join(dir, "api.ini")
+	writeTestFile(t, configPath, `[General]
 Provider: Okta
 Url: https://example.okta.com
 AllowUntrustedUsers: True
@@ -48,6 +53,8 @@ AllowUntrustedUsers: True
 [OktaAPI]
 Token: 12345
 `, 0600)
+	pinsetPath := filepath.Join(dir, "pinset.cfg")
+	writeTestFile(t, pinsetPath, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n", 0600)
 	control := filepath.Join(dir, "auth_control_file")
 	writeTestFile(t, control, "", 0600)
 	t.Setenv("auth_control_file", control)
@@ -55,7 +62,10 @@ Token: 12345
 	t.Setenv("common_name", "")
 	t.Setenv("password", "")
 
-	assert.Equal(t, 0, run([]string{"--deferred"}))
+	assert.Equal(t, 0, runWithConfig([]string{"--deferred"}, validatorConfig{
+		configFile: configPath,
+		pinsetFile: pinsetPath,
+	}))
 	content, err := os.ReadFile(control)
 	require.NoError(t, err)
 	assert.Equal(t, "0", string(content))
@@ -64,7 +74,8 @@ Token: 12345
 func TestRunScriptMissingConfigFails(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0700))
-	t.Chdir(dir)
 
-	assert.Equal(t, 1, run(nil))
+	assert.Equal(t, 1, runWithConfig(nil, validatorConfig{
+		configFile: filepath.Join(dir, "missing.ini"),
+	}))
 }
