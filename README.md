@@ -24,15 +24,15 @@ For TOTP, if a user's password is `correcthorsebatterystaple` and their six-digi
 
 # Installation
 
-## Install the OpenVPN Auth plugin
+## Install the OpenVPN MFA Auth plugin
 
-You have three options to install the OpenVPN Auth plugin:
+You have three options to install the OpenVPN MFA Auth plugin:
 
 ### 1.  Use pre-built packages from repositories
 
 Thanks to the [OpenSUSE Build Service](https://build.opensuse.org/) packages are available for multiple distros: CentOS, Debian, Fedora, openSUSE, Ubuntu.
 
-Choose the proper instructions for your Linux distribution [here](https://software.opensuse.org/download/package?package=openvpn-auth&project=home%3AAlgolia%3AOSS).
+Choose the proper instructions for your Linux distribution [here](https://software.opensuse.org/download/package?package=openvpn-mfa-auth&project=home%3AAlgolia%3AOSS).
 
 #### Packages are available for
 
@@ -56,7 +56,7 @@ Build requirements:
 - golang (>= 1.26)
 - make
 
-If you have a default OpenVPN setup, where plugins are stored in `/usr/lib/openvpn/plugins` and configuration files are stored in `/etc/openvpn-mfa-auth`, then you can use the `make install` command to install the OpenVPN Auth plugin:
+If you have a default OpenVPN setup, where plugins are stored in `/usr/lib/openvpn/plugins` and configuration files are stored in `/etc/openvpn-mfa-auth`, then you can use the `make install` command to install the OpenVPN MFA Auth plugin:
 
 ```shell
 sudo make install
@@ -84,7 +84,7 @@ Compile the Golang binary from this repository using this command:
 make binary
 ```
 
-#### Manually installing the OpenVPN Auth plugin
+#### Manually installing the OpenVPN MFA Auth plugin
 
 If you have a custom setup, follow the instructions below to install the C plugin and Golang library that constitute the OpenVPN plugin Auth.
 
@@ -108,11 +108,11 @@ Use the [chown](https://en.wikipedia.org/wiki/Chown) and [chmod](https://en.wiki
 
 # Configuration
 
-## Configure the OpenVPN Auth plugin
+## Configure the OpenVPN MFA Auth plugin
 
-The OpenVPN Auth plugin is configured using the `api.ini` file. You **must** update this file with the configuration options for your Auth provider organization for the plugin to work.
+The OpenVPN MFA Auth plugin is configured using the `api.ini` file. You **must** update this file with the configuration options for your Auth provider organization for the plugin to work.
 
-If you installed the OpenVPN Auth plugin to the default location, run this command to edit your configuration file.
+If you installed the OpenVPN MFA Auth plugin to the default location, run this command to edit your configuration file.
 
 ```shell
 sudo $EDITOR /etc/openvpn-mfa-auth/api.ini
