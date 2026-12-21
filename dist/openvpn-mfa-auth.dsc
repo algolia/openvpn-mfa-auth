@@ -3,8 +3,8 @@ DEBTRANSFORM-RELEASE: 1
 Source: openvpn-mfa-auth
 Binary: openvpn-mfa-auth
 Architecture: any
-Version: 2.8.6
-DEBTRANSFORM-TAR: openvpn-mfa-auth-2.8.6.tar.xz
+Version: 1.0.1
+DEBTRANSFORM-TAR: openvpn-mfa-auth-1.0.1.tar.xz
 Maintainer: Foundation Squad <foundation@algolia.com>
 Homepage: https://github.com/algolia/openvpn-auth-okta
 Standards-Version: 4.5.10
