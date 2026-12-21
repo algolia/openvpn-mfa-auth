@@ -1,3 +1,128 @@
+openvpn-mfa-auth (1.0.1) stable; urgency=medium
+
+  [ Jeremy JACQUE ]
+  * chore(doc): update list of available distro / arch
+  * refacto(oktaAuthApi): renamed from oktaApiAuth
+  * chore(authApi): add interface for generic MFA apis
+  * chore(validator): use the authApi interface to handle multiple MFA providers
+  * feat(duoAuthApi): implement the Duo MFA provider
+  * chore(testing/fixtures): update tests after the multi provider changes
+  * chore(deps): add the duo api dependencies
+  * chore: update imports to v3
+  * chore: rename OktaOpenVPNValidator in OpenVPNValidator - it is now generic
+  * chore(authApi): declare some common errors
+  * chore(authApi): transform ApiInitPool to a method on *APIConfig
+  * test(authApi): implement basic tests for ApiInitPool
+  * refactor(duoAuthApi): keep s straight "happy path", properly parse duo url
+  * test(duoAuthApi): introduce parseUrl basic test
+  * refactor(oktaAuthApi): use the modified ApiInitPool method
+  * refactor(OAtest): move TLS server used for testing in a dedicated package
+  * refactor: use common errors
+  * feat(duoAuthApi): set client ip address during Duo API calls
+  * chore(duoAuthApi): improve error handling and messaging
+  * chore(duoAuthApi): improve push device management - prevent uneeded Duo alls
+  * test: rename / move tes-t after provider split
+  * fix(openvpn-plugin): make sure the C source is a GN_SOURCE - fixes sigaction incomplete type
+  * doc: expose MPL v2 licensing in README
+  * doc: update package name, add Duo related links
+  * test: refacto to take advantage of the Cleanup helper
+  * chore(deps): align Go version and dependencies with v2
+  * build(ci): port v2 Makefile, CI workflow and packaging updates
+  * feat(authApi): restore passcode separator and test TLS infrastructure
+  * feat(validator): restore passcode separator and generic provider setup
+  * fix(duoAuthApi): fix push device fallback and passcode client IP
+  * fix(oktaAuthApi): restore v2 parity for Okta provider
+  * docs: document multi-provider configuration and clean v3 naming
+  * fix(authApi): normalize scheme-less URLs including host:port
+  * fix(oktaAuthApi): handle URL parsing errors in oktaReq
+  * fix(validator): do not split six-digit passwords as passcodes
+  * build(packaging): require Go 1.26 for package builds
+  * fix(openvpn-plugin): initialize args pointer before error paths
+  * fix(validator): write control file and log error on Setup failure
+  * fix(oktaAuthApi): trim spaces in AllowedGroups entries
+  * fix(validator): remove comment lines from pinset files
+  * refactor(authApi): check explicit http(s) URL prefixes in NormalizeURL
+  * fix(oktaAuthApi): reject non-positive MFAPushDelaySeconds
+  * fix(validator): use plugin env control file on config failure
+  * fix(validator): align via-file loading with env mode
+  * fix(validator): harden Okta config and pinset parsing
+  * fix(authApi): enforce key pins on all API connections
+  * fix(openvpn-plugin): harden worker failures and lint
+  * docs: update v3 README for current build and behavior
+  * docs: document Okta push polling config constraints
+  * docs: add AGENTS.md for v3
+  * feat(auth0): add Auth0 authentication provider
+  * feat(validator): register Auth0 provider
+  * docs: document Auth0 provider configuration and flow
+  * test(auth0): match the complete form body in request mocks
+  * fix(auth0): increase polling interval after slow_down
+  * fix(auth0): normalize trailing slashes in issuer URL
+  * fix(auth0): select active push authenticator for OOB challenges
+  * fix(auth0): log terminal MFA failures
+  * fix(openvpn-plugin): harden deferred control file writes
+  * fix(authApi): reject non-HTTPS API URLs
+  * test(authApi): cover API transport TLS pinning
+  * docs(v3): document plugin footprint, DoS limits and packing guidance
+  * perf(authApi): remove redundant preflight TLS probe
+  * perf(oktaAuthApi): reuse parsed URL and request headers
+  * perf(validator): precompile regular expressions
+  * perf(validator): avoid duplicate control-file write on setup failure
+  * perf(oktaAuthApi): bound API response reads
+  * perf(oktaAuthApi): reuse package-level response validator
+  * perf(oktaAuthApi): initialize response validator lazily
+  * perf(validator): parse pinset in a single pass
+  * perf(oktaAuthApi): precompute allowed groups list
+  * perf(auth0AuthApi): precompute request options
+  * perf(oktaAuthApi): use structs for request payloads
+  * feat(cognitoAuthApi): add Amazon Cognito auth provider
+  * feat(validator): wire Amazon Cognito provider
+  * docs(cognito): document Amazon Cognito provider configuration
+  * fix(cognitoAuthApi): stop reporting TOTP rate limits as MFA failures
+  * fix(cognitoAuthApi): check available challenges before selecting TOTP
+  * fix(cognitoAuthApi): preserve Cognito API error causes
+  * test(cognitoAuthApi): cover remaining challenge and error paths
+  * test(cognitoAuthApi): exercise getPool helper
+  * fix(cognitoAuthApi): separate TOTP session and API failures from bad codes
+  * test(cognitoAuthApi): cover remaining error and accessor branches
+  * docs(authApi): generalize APIConfig comment
+  * chore(doc): update coverage badge
+  * fix(cognitoAuthApi): read MFA choices from ChallengeParameters
+  * fix(cognitoAuthApi): use canonical challenge username for MFA
+  * feat(keycloak): add Keycloak OIDC auth provider
+  * feat(validator): wire Keycloak provider selection
+  * docs(keycloak): document Keycloak provider configuration
+  * fix(keycloak): make OTP length configurable
+  * fix(keycloak): surface authentication errors
+  * fix(keycloak): keep invalid_grant errors generic
+  * fix(keycloak): tighten URL and realm validation
+  * docs(keycloak): correct OTP form parameter comment
+  * refactor(validator): use shared provider list
+  * refactor(validator): remove unused apiConfig variable
+  * test(keycloak): use config fixtures in parse tests
+  * chore(doc): update coverage badge
+  * fix(keycloak): require exact amr otp value
+  * test(keycloak): clarify MFA required rejection case name
+  * chore(build): rename artifacts to openvpn-mfa-auth
+  * refactor(plugin): rename bridge library and exported symbol
+  * refactor(validator): use openvpn-mfa-auth config paths and log tag
+  * chore(dist): rename RPM packaging to openvpn-mfa-auth
+  * chore(dist): rename Debian metadata and release script
+  * chore(debian): rename packaging to openvpn-mfa-auth
+  * docs: update references to openvpn-mfa-auth naming
+  * chore(build): drop legacy Okta name from library variables
+  * chore(ci): trigger OBS package openvpn-mfa-auth
+  * docs(readme): use OpenVPN MFA Auth naming in prose
+  * clean: remove now unused okta.json
+
+  [ dependabot[bot] ]
+  * build(deps): Bump golang.org/x/sys from 0.49.0 to 0.51.0
+
+  [ dependabot[bot] ]
+  * build(deps): Bump github.com/duosecurity/duo_api_golang
+  * test(duo): update user-agent for duo_api_golang 0.3.0
+
+ -- Jeremy JACQUE <jeremy.jacque@algolia.com>  Mon, 21 Dec 2026 10:51:05 +0100
+
 openvpn-auth-okta (2.8.6) stable; urgency=medium
 
   [ dependabot[bot] ]
