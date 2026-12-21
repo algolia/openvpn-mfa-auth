@@ -137,9 +137,13 @@ install: all
 	$(INSTALL) -m644 $(BUILDDIR)/openvpn-plugin-mfa-auth.so $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)/
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg ]; then \
 		$(INSTALL) -m640 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
+	else \
+		chmod g-wx,o-rwx $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
 	fi
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/api.ini ]; then \
 		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \
+	else \
+		chmod g-wx,o-rwx $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \
 	fi
 
 .PHONY: clean

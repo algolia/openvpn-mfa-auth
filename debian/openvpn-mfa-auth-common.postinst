@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+  for file in /etc/openvpn-mfa-auth/pinset.cfg /etc/openvpn-mfa-auth/api.ini; do
+    if [ -f "$file" ]; then
+      chmod g-wx,o-rwx "$file" || true
+    fi
+  done
+fi
+
+#DEBHELPER#
+
+exit 0

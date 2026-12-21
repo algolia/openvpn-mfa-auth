@@ -117,7 +117,7 @@ If you installed the OpenVPN MFA Auth plugin to the default location, run this c
 ```shell
 sudo $EDITOR /etc/openvpn-mfa-auth/api.ini
 ```
-> :warning: As this file contains your auth provider credentials, please ensure it has limited permissions (should only be readable by root or the user running OpenVPN) !
+> :warning: As this file contains your auth provider credentials, please ensure it has limited permissions (should only be readable by root or the user running OpenVPN) ! Both `/etc/openvpn-mfa-auth/api.ini` and `/etc/openvpn-mfa-auth/pinset.cfg` must not be writable or executable by their group and must not be accessible by other users (for example mode `0640` or stricter).
 
 See [api.ini](https://github.com/algolia/openvpn-auth-okta/blob/v3/config/api.ini.inc) for configuration options.
 
