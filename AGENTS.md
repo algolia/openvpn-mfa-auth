@@ -26,7 +26,7 @@ Guidance for coding agents working on the `v3` branch of this repository.
 
 ## Build, test, and lint
 
-Requirements: Go `>= 1.26`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
+Requirements: Go `>= 1.27`, GCC, Make. Lint additionally needs `golangci-lint` and `cppcheck`.
 
 ```bash
 make plugin        # build build/libopenvpn-mfa-auth.so and build/openvpn-plugin-mfa-auth.so
