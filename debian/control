@@ -1,4 +1,4 @@
-Source: openvpn-auth-okta
+Source: openvpn-mfa-auth
 Section: net
 Priority: optional
 Maintainer: Jeremy Jacque <jeremy.jacque@algolia.com>
@@ -6,34 +6,33 @@ Build-Depends: debhelper (>=10), make, gcc, golang-1.26
 Standards-Version: 0.1
 Homepage: https://github.com/algolia/openvpn-auth-okta
 
-Package: openvpn-auth-okta
+Package: openvpn-mfa-auth
 Architecture: any
 Pre-Depends: ${misc:Pre-Depends}
-Depends: ${misc:Depends}, ${shlibs:Depends}, libokta-auth-validator (= ${source:Version}), okta-auth-validator-common (= ${source:Version})
-Description: This is a plugin for OpenVPN (Community Edition) that authenticates users directly against Okta, with support for MFA.
+Depends: ${misc:Depends}, ${shlibs:Depends}, libopenvpn-mfa-auth (= ${source:Version}), openvpn-mfa-auth-common (= ${source:Version})
+Description: OpenVPN plugin that authenticates users against MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
-Package: okta-auth-validator
+Package: openvpn-mfa-auth-cli
 Architecture: any
 Pre-Depends: ${misc:Pre-Depends}
-Depends: ${misc:Depends}, ${shlibs:Depends}, libokta-auth-validator (= ${source:Version}), okta-auth-validator-common (= ${source:Version})
-Description: This is a command line tool that authenticates users directly against Okta, with support for MFA.
+Depends: ${misc:Depends}, ${shlibs:Depends}, libopenvpn-mfa-auth (= ${source:Version}), openvpn-mfa-auth-common (= ${source:Version})
+Description: Command line tool that authenticates users against MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
-Package: libokta-auth-validator
+Package: libopenvpn-mfa-auth
 Architecture: any
 Pre-Depends: ${misc:Pre-Depends}
-Depends: ${misc:Depends}, ${shlibs:Depends}, okta-auth-validator-common (= ${source:Version})
-Suggests: libokta-auth-validator-dev
-Description: Shared library that allows to authenticates user directly against Okta, with support for MFA.
+Depends: ${misc:Depends}, ${shlibs:Depends}, openvpn-mfa-auth-common (= ${source:Version})
+Suggests: libopenvpn-mfa-auth-dev
+Description: Shared library that authenticates users against MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
-Package: libokta-auth-validator-dev
+Package: libopenvpn-mfa-auth-dev
 Architecture: all
 Pre-Depends: ${misc:Pre-Depends}
 Depends: ${misc:Depends}, ${shlibs:Depends}
-Description: Development files for libokta-auth-validator.
+Description: Development files for libopenvpn-mfa-auth.
 
-Package: okta-auth-validator-common
+Package: openvpn-mfa-auth-common
 Architecture: all
 Pre-Depends: ${misc:Pre-Depends}
 Depends: ${misc:Depends}, ${shlibs:Depends}
-Description: Config files for okta-auth-validator.
-
+Description: Config files for openvpn-mfa-auth.
