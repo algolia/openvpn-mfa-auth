@@ -28,14 +28,14 @@ GOPLUGIN_LDFLAGS := -ldflags '-s -w -extldflags "-static -O3 -fno-plt -flto=auto
 GOPLUGIN_FLAGS := -trimpath -buildmode=pie -a $(GOPLUGIN_LDFLAGS)
 
 ifeq ($(UNAME_S),Linux)
-LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-soname,libopenvpn-mfa-auth.so'
+LIB_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-soname,libopenvpn-mfa-auth.so'
 CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-soname,openvpn-plugin-mfa-auth.so
 else
 # MacOs X
-LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-install_name,libopenvpn-mfa-auth.so'
+LIB_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-install_name,libopenvpn-mfa-auth.so'
 CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-install_name,openvpn-plugin-mfa-auth.so
 endif
-LIBOKTA_FLAGS := -trimpath -buildmode=c-shared $(LIBOKTA_LDFLAGS)
+LIB_FLAGS := -trimpath -buildmode=c-shared $(LIB_LDFLAGS)
 
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
 PLUGIN_DEPS := $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o openvpn-plugin.h
@@ -61,7 +61,7 @@ $(BUILDDIR)/openvpn-plugin-mfa-auth.so: $(PLUGIN_DEPS)
 
 # Build the openvpn-mfa-auth shared lib (Golang c-shared)
 $(BUILDDIR)/libopenvpn-mfa-auth.so: lib/libopenvpn-mfa-auth.go $(PKG_SRC) | $(BUILDDIR)
-	go build $(LIBOKTA_FLAGS) -o $(BUILDDIR)/libopenvpn-mfa-auth.so lib/libopenvpn-mfa-auth.go
+	go build $(LIB_FLAGS) -o $(BUILDDIR)/libopenvpn-mfa-auth.so lib/libopenvpn-mfa-auth.go
 
 # Build all shared libraries
 .PHONY: plugin
