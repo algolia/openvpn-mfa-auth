@@ -2,6 +2,6 @@ trigger_build:
   steps:
     - trigger_services:
         project: home:Algolia:OSS
-        package: openvpn-auth-okta
+        package: openvpn-mfa-auth
   filters:
     event: tag_push
