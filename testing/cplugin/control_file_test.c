@@ -25,10 +25,12 @@ static char *join2(const char *a, const char *b)
   return result;
 }
 
-static char *make_env(const char *path)
+static void write_control_file(const char *path, const char *value)
 {
-  char *result = join2("auth_control_file=", path);
-  return result;
+  char *env = join2("auth_control_file=", path);
+  const char *envp[2] = {env, NULL};
+  write_auth_control_file(envp, value);
+  free(env);
 }
 
 static int read_file(const char *path, char *buf, size_t size)
@@ -79,27 +81,22 @@ int main(void)
 
   /* Missing file in a safe directory is created and written. */
   char *path = join2(root, "/control");
-  char *env = make_env(path);
-  const char *envp[2] = {env, NULL};
-  write_auth_control_file(envp, "0");
+  write_control_file(path, "0");
   check(read_file(path, content, sizeof(content)) && strcmp(content, "0") == 0,
         "creates missing control file in safe directory");
 
   /* Existing safe file is truncated and overwritten. */
   write_file(path, "old-long-content", 0600);
-  write_auth_control_file(envp, "1");
+  write_control_file(path, "1");
   check(read_file(path, content, sizeof(content)) && strcmp(content, "1") == 0,
         "truncates and writes existing safe control file");
-  free(env);
 
   /* Existing file writable by group is not modified. */
   char *unsafe_file = join2(root, "/unsafe");
-  env = make_env(unsafe_file);
   write_file(unsafe_file, "keep", 0660);
-  write_auth_control_file(envp, "0");
+  write_control_file(unsafe_file, "0");
   check(read_file(unsafe_file, content, sizeof(content)) && strcmp(content, "keep") == 0,
         "refuses group-writable control file without truncating it");
-  free(env);
 
   /* Symlink is not followed. */
   char *target = join2(root, "/target");
@@ -110,11 +107,9 @@ int main(void)
     perror("symlink");
     return 1;
   }
-  env = make_env(link_path);
-  write_auth_control_file(envp, "0");
+  write_control_file(link_path, "0");
   check(read_file(target, content, sizeof(content)) && strcmp(content, "safe") == 0,
         "refuses to follow control file symlink");
-  free(env);
 
   /* File in a group-writable directory is not created. */
   char *unsafe_dir = join2(root, "/unsafe_dir");
@@ -124,11 +119,9 @@ int main(void)
     return 1;
   }
   char *unsafe_dir_file = join2(unsafe_dir, "/control");
-  env = make_env(unsafe_dir_file);
-  write_auth_control_file(envp, "0");
+  write_control_file(unsafe_dir_file, "0");
   check(access(unsafe_dir_file, F_OK) != 0,
         "refuses to create control file in group-writable directory");
-  free(env);
 
   remove(unsafe_dir_file);
   rmdir(unsafe_dir);
