@@ -37,6 +37,12 @@ CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-install_name,openvpn-plugin-mfa-auth.so
 endif
 LIB_FLAGS := -trimpath -buildmode=c-shared $(LIB_LDFLAGS)
 
+ifeq ($(UNAME_S),Linux)
+CPLUGIN_TEST_LDFLAGS := -ldl
+else
+CPLUGIN_TEST_LDFLAGS :=
+endif
+
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
 GO_SOURCES := $(shell ls pkg/*/*.go cmd/*/*.go lib/*.go) go.mod go.sum
 PLUGIN_DEPS := $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o openvpn-plugin.h
@@ -73,7 +79,7 @@ test: $(BUILDDIR)/cover.out test-c-plugin
 
 .PHONY: test-c-plugin
 test-c-plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so testing/cplugin/control_file_test.c openvpn-plugin-mfa-auth.c
-	$(CC) -I. -I./build -Wall -Wextra -Werror -o $(BUILDDIR)/cplugin-control-file-test testing/cplugin/control_file_test.c -ldl
+	$(CC) -I. -I./build -Wall -Wextra -Werror -o $(BUILDDIR)/cplugin-control-file-test testing/cplugin/control_file_test.c $(CPLUGIN_TEST_LDFLAGS)
 	$(BUILDDIR)/cplugin-control-file-test
 
 .PHONY: coverage
