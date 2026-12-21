@@ -38,6 +38,7 @@ endif
 LIB_FLAGS := -trimpath -buildmode=c-shared $(LIB_LDFLAGS)
 
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
+GO_SOURCES := $(shell ls pkg/*/*.go cmd/*/*.go lib/*.go) go.mod go.sum
 PLUGIN_DEPS := $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o openvpn-plugin.h
 
 .PHONY: all
@@ -82,7 +83,7 @@ badge: $(BUILDDIR)/cover-badge.out
 	/tmp/gobadge -filename=$(BUILDDIR)/cover-badge.out
 
 # Run tests that generates the cover.out
-$(BUILDDIR)/cover.out: | $(BUILDDIR)
+$(BUILDDIR)/cover.out: $(GO_SOURCES) | $(BUILDDIR)
 	# Ensure tests wont fail because of crappy permissions
 	chmod -R go-rwx testing/fixtures
 	go test ./pkg/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
