@@ -16,6 +16,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/phuslu/log"
 	"github.com/stretchr/testify/assert"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/cognitoAuthApi"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/keycloakAuthApi"
@@ -339,4 +340,32 @@ func TestLoadPinsetPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	assert.NoError(t, v.loadPinset())
+}
+
+func TestReadConfigFileLogLevelPrecedence(t *testing.T) {
+	orig := log.DefaultLogger
+	t.Cleanup(func() { log.DefaultLogger = orig })
+
+	content := []byte("[General]\nProvider: Okta\nUrl: https://example.okta.com\nLogLevel: DEBUG\n[OktaAPI]\nToken: 12345\n")
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "api.ini")
+	if err := os.WriteFile(path, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("config sets log level by default", func(t *testing.T) {
+		v := New()
+		v.configFile = path
+		assert.NoError(t, v.readConfigFile())
+		assert.Equal(t, log.DebugLevel, log.DefaultLogger.Level)
+	})
+	t.Run("explicit log level overrides config", func(t *testing.T) {
+		v := New("INFO")
+		v.configFile = path
+		assert.NoError(t, v.readConfigFile())
+		assert.Equal(t, log.InfoLevel, log.DefaultLogger.Level)
+	})
 }

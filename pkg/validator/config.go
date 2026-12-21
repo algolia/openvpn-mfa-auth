@@ -87,10 +87,12 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			return err
 		}
 
-		log.DefaultLogger.Level = log.ParseLevel(
-			cfg.Section("General").Key("LogLevel").In(
-				log.DefaultLogger.Level.String(),
-				[]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}))
+		if !validator.logLevelForced {
+			log.DefaultLogger.Level = log.ParseLevel(
+				cfg.Section("General").Key("LogLevel").In(
+					log.DefaultLogger.Level.String(),
+					[]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}))
+		}
 
 		apiConfig := &authApi.APIConfig{
 			Provider:            "",

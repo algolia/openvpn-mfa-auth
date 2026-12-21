@@ -28,21 +28,21 @@ var (
 type OpenVPNValidator = validator.OpenVPNValidator
 
 func main() {
-	logLevel := "INFO"
 	debug = flag.Bool("d", false, "enable debugging")
 	trace := flag.Bool("dd", false, "enable heavy debugging")
 	deferred = flag.Bool("deferred", false, "does this run as a deferred OpenVPN plugin")
 	flag.Parse()
 	args := flag.Args()
 
-	if *debug {
-		logLevel = "DEBUG"
+	var authValidator *OpenVPNValidator
+	switch {
+	case *trace:
+		authValidator = validator.New("TRACE")
+	case *debug:
+		authValidator = validator.New("DEBUG")
+	default:
+		authValidator = validator.New()
 	}
-	if *trace {
-		logLevel = "TRACE"
-	}
-
-	authValidator := validator.New(logLevel)
 	if res := authValidator.Setup(*deferred, args, nil); !res {
 		if *deferred {
 			os.Exit(0)

@@ -41,6 +41,7 @@ type OpenVPNValidator struct {
 	controlFile     string
 	sessionId       string
 	api             authApi.AuthApi
+	logLevelForced  bool
 }
 
 // Returns a validator:
@@ -50,9 +51,11 @@ func New(args ...string) *OpenVPNValidator {
 	api := oktaAuthApi.New()
 	luuid := uuid.NewString()
 	defaultLevel := "INFO"
+	logLevelForced := false
 	if len(args) > 0 {
 		if slices.Contains([]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}, args[0]) {
 			defaultLevel = args[0]
+			logLevelForced = true
 		}
 	}
 	v := &OpenVPNValidator{
@@ -62,6 +65,7 @@ func New(args ...string) *OpenVPNValidator {
 		configFile:      "",
 		sessionId:       luuid,
 		api:             api,
+		logLevelForced:  logLevelForced,
 	}
 	v.initLogFormatter(log.ParseLevel(defaultLevel))
 	return v
