@@ -69,11 +69,33 @@ func (validator *OpenVPNValidator) checkControlFilePerm() error {
 		return errors.New("unknown control file")
 	}
 
-	if !checkNotWritable(validator.controlFile) {
-		log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be writable by non-owners.",
-			validator.controlFile)
-		return errors.New("control file writable by non-owners")
+	fileInfo, err := os.Lstat(validator.controlFile)
+	switch {
+	case err == nil:
+		if fileInfo.Mode()&os.ModeSymlink != 0 {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be a symbolic link.",
+				validator.controlFile)
+			return errors.New("control file is a symbolic link")
+		}
+		if !fileInfo.Mode().IsRegular() {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must be a regular file.",
+				validator.controlFile)
+			return errors.New("control file is not a regular file")
+		}
+		if !modeNotWritable(fileInfo.Mode()) {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be writable by non-owners.",
+				validator.controlFile)
+			return errors.New("control file writable by non-owners")
+		}
+	case errors.Is(err, os.ErrNotExist):
+		// OpenVPN normally creates the control file, but allow creating it
+		// when the parent directory passes the same safety checks.
+	default:
+		log.Error().Msgf("Cannot inspect OpenVPN control file \"%s\": %s",
+			validator.controlFile, err)
+		return errors.New("cannot inspect control file")
 	}
+
 	dirName := filepath.Dir(validator.controlFile)
 	if !checkNotWritable(dirName) {
 		log.Error().Msgf("Refusing to authenticate. The directory containing the file \"%s\" must not be writable by non-owners.",
@@ -102,21 +124,17 @@ func checkUsernameFormat(name string) bool {
 	return usernameRegex.MatchString(name)
 }
 
+func modeNotWritable(mode os.FileMode) bool {
+	return mode.Perm()&0o022 == 0
+}
+
 // Check that path is not group or other writable
 func checkNotWritable(path string) bool {
-	sIWGRP := 0b000010000 // Group write permissions
-	sIWOTH := 0b000000010 // Other write permissions
-
 	fileInfo, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
-
-	fileMode := fileInfo.Mode().Perm()
-	if int(fileMode)&sIWGRP == sIWGRP || int(fileMode)&sIWOTH == sIWOTH {
-		return false
-	}
-	return true
+	return modeNotWritable(fileInfo.Mode())
 }
 
 // remove all empty strings from string slice

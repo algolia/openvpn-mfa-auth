@@ -13,10 +13,12 @@ package validator
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"testing"
 	_ "unsafe"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestWriteControlFile(t *testing.T) {
@@ -120,4 +122,40 @@ func TestSetupDeferredPluginEnvFailureWritesControlFile(t *testing.T) {
 	ctrlValue, err := os.ReadFile(controlFile)
 	assert.NoError(t, err)
 	assert.Equal(t, "0", string(ctrlValue))
+}
+
+func TestWriteControlFileCreatesMissingFile(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Chmod(dir, 0700))
+	path := filepath.Join(dir, "auth_control_file")
+
+	v := New()
+	v.controlFile = path
+	v.isUserValid = true
+	v.WriteControlFile()
+
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "1", string(content))
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, fs.FileMode(0600), info.Mode().Perm())
+}
+
+func TestWriteControlFileRejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Chmod(dir, 0700))
+	target := filepath.Join(dir, "target")
+	require.NoError(t, os.WriteFile(target, []byte("unchanged"), 0600))
+	link := filepath.Join(dir, "auth_control_file")
+	require.NoError(t, os.Symlink(target, link))
+
+	v := New()
+	v.controlFile = link
+	v.isUserValid = true
+	v.WriteControlFile()
+
+	content, err := os.ReadFile(target)
+	require.NoError(t, err)
+	assert.Equal(t, "unchanged", string(content))
 }

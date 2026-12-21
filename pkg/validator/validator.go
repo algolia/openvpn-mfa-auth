@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"syscall"
 
 	"github.com/google/uuid"
 	"github.com/phuslu/log"
@@ -162,7 +163,35 @@ func (validator *OpenVPNValidator) WriteControlFile() {
 	if validator.isUserValid {
 		valToWrite = []byte("1")
 	}
-	if err := os.WriteFile(validator.controlFile, valToWrite, 0600); err != nil {
+
+	fd, err := os.OpenFile(validator.controlFile, os.O_WRONLY|os.O_CREATE|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		log.Error().Msgf("Failed to open OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	defer func() { _ = fd.Close() }()
+
+	fileInfo, err := fd.Stat()
+	if err != nil {
+		log.Error().Msgf("Failed to inspect OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	if !fileInfo.Mode().IsRegular() || !modeNotWritable(fileInfo.Mode()) {
+		log.Error().Msgf("Refusing to write to unsafe OpenVPN control file \"%s\"",
+			validator.controlFile)
+		return
+	}
+	if err := fd.Truncate(0); err != nil {
+		log.Error().Msgf("Failed to truncate OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	if _, err := fd.Write(valToWrite); err != nil {
 		log.Error().Msgf("Failed to write to OpenVPN control file \"%s\": %s",
 			validator.controlFile,
 			err)
