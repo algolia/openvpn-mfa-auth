@@ -135,7 +135,7 @@ func (validator *OpenVPNValidator) setLogUser() {
 	log.DefaultLogger.Writer.(*log.ConsoleWriter).Formatter = func(w io.Writer, a *log.FormatterArgs) (int, error) {
 		return fmt.Fprintf(
 			w,
-			"%s [auth-validator:%s](%s): [%s] %s\n",
+			"%s [openvpn-mfa-auth:%s](%s): [%s] %s\n",
 			a.Time,
 			validator.sessionId,
 			strings.ToUpper(a.Level),
@@ -155,7 +155,7 @@ func (validator *OpenVPNValidator) initLogFormatter(level log.Level) {
 			Formatter: func(w io.Writer, a *log.FormatterArgs) (int, error) {
 				return fmt.Fprintf(
 					w,
-					"%s [auth-validator:%s](%s): %s\n",
+					"%s [openvpn-mfa-auth:%s](%s): %s\n",
 					a.Time,
 					validator.sessionId,
 					strings.ToUpper(a.Level),

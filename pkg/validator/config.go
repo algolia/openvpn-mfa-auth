@@ -28,7 +28,8 @@ import (
 )
 
 var (
-	cfgDefaultPaths = [7]string{
+	cfgDefaultPaths = [8]string{
+		"/etc/openvpn-mfa-auth/api.ini",
 		"/etc/auth-validator/api.ini",
 		"/etc/okta-auth-validator/api.ini",
 		"/etc/openvpn/okta_openvpn.ini",
@@ -37,7 +38,8 @@ var (
 		"okta_openvpn.ini",
 		"auth-validator.ini",
 	}
-	pinsetDefaultPaths = [6]string{
+	pinsetDefaultPaths = [7]string{
+		"/etc/openvpn-mfa-auth/pinset.cfg",
 		"/etc/auth-validator/pinset.cfg",
 		"/etc/okta-auth-validator/pinset.cfg",
 		"/etc/openvpn/okta_pinset.cfg",
