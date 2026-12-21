@@ -124,6 +124,12 @@ func commonAuthTest(authTests []authTest, t *testing.T) {
 			} else {
 				if assert.Error(t, err) {
 					assert.EqualError(t, err, test.errMsg)
+					switch test.errMsg {
+					case authApi.ErrTOTPFailed.Error():
+						assert.ErrorIs(t, err, authApi.ErrTOTPFailed)
+					case authApi.ErrPushFailed.Error(), "push MFA timeout":
+						assert.ErrorIs(t, err, authApi.ErrPushFailed)
+					}
 				}
 			}
 			if !test.unmatchedReq {

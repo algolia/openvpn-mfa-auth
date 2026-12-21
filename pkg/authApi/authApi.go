@@ -205,10 +205,9 @@ func ParseError(err error, count int, nbFactors int) error {
 		if count == nbFactors-1 {
 			log.Error().Msgf("%s", err.Error())
 			if err2 := errors.Unwrap(err); err2 != nil {
-				return fmt.Errorf("%s", err2)
-			} else {
-				return fmt.Errorf("%s", err)
+				return err2
 			}
+			return err
 		}
 		log.Warn().Msgf("%s", err.Error())
 		return nil

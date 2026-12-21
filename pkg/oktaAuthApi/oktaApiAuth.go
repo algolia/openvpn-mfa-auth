@@ -11,11 +11,45 @@
 package oktaAuthApi
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/phuslu/log"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
+
+var (
+	errNoTOTPMFA = errors.New("no TOTP MFA available")
+	errNoPushMFA = errors.New("no push MFA available")
+)
+
+type mfaError struct {
+	message  string
+	sentinel error
+}
+
+func (e *mfaError) Error() string {
+	return e.message
+}
+
+func (e *mfaError) Unwrap() error {
+	return e.sentinel
+}
+
+func newMFAError(message string, sentinel error) error {
+	return &mfaError{message: message, sentinel: sentinel}
+}
+
+func mfaFailedError(ftype string) error {
+	switch ftype {
+	case "TOTP":
+		return authApi.ErrTOTPFailed
+	case "push":
+		return authApi.ErrPushFailed
+	default:
+		return fmt.Errorf("%s MFA failed", ftype)
+	}
+}
 
 // Returns an initialized oktaAuthApi
 func New() *OktaAuthApi {
@@ -84,17 +118,18 @@ func (auth *OktaAuthApi) verifyFactors(stateToken string, factors []AuthFactor, 
 		}
 
 		var mfaErr error
+		failed := mfaFailedError(ftype)
 		if authRes.Result != "" {
 			mfaErr = fmt.Errorf("%s %s MFA authentication failed: %s, %w",
 				factor.Provider,
 				factorType,
 				authRes.Result,
-				fmt.Errorf("%s MFA failed", ftype))
+				failed)
 		} else {
 			mfaErr = fmt.Errorf("%s %s MFA authentication failed, %w",
 				factor.Provider,
 				factorType,
-				fmt.Errorf("%s MFA failed", ftype))
+				failed)
 		}
 
 		err = authApi.ParseError(mfaErr, count, nbFactors)
@@ -104,7 +139,10 @@ func (auth *OktaAuthApi) verifyFactors(stateToken string, factors []AuthFactor, 
 	}
 	// Reached only when the list of factors provided is empty
 	log.Debug().Msgf("No %s MFA available", factorType)
-	return fmt.Errorf("no %s MFA available", ftype)
+	if factorType == "TOTP" {
+		return errNoTOTPMFA
+	}
+	return errNoPushMFA
 }
 
 // Gather the list of factors available from the pre authentication api response,
@@ -122,7 +160,7 @@ func (auth *OktaAuthApi) validateUserMFA(preAuthRes PreAuthResponse) (err error)
 				// try Push MFA authentication
 				goto PUSH
 			}
-			if err.Error() != "no TOTP MFA available" {
+			if !errors.Is(err, errNoTOTPMFA) {
 				auth.cancelAuth(preAuthRes.Token)
 				return err
 			}
@@ -133,7 +171,7 @@ func (auth *OktaAuthApi) validateUserMFA(preAuthRes PreAuthResponse) (err error)
 
 PUSH:
 	if err = auth.verifyFactors(preAuthRes.Token, factorsPush, "Push"); err != nil {
-		if err.Error() != "no push MFA available" {
+		if !errors.Is(err, errNoPushMFA) {
 			auth.cancelAuth(preAuthRes.Token)
 			return err
 		}
