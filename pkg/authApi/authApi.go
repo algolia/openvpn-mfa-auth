@@ -189,6 +189,11 @@ func (cfg *APIConfig) ApiInitPool() (*http.Client, error) {
 	return &http.Client{
 		Timeout:   10 * time.Second,
 		Transport: t,
+		// Never replay credentials or MFA material across a redirect, and
+		// never let a redirect downgrade the pinned HTTPS connection.
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return errors.New("refusing to follow redirect")
+		},
 	}, nil
 }
 
