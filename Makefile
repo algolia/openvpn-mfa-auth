@@ -69,7 +69,12 @@ $(BUILDDIR)/libopenvpn-mfa-auth.so: lib/libopenvpn-mfa-auth.go $(PKG_SRC) | $(BU
 plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.so
 
 .PHONY: test
-test: $(BUILDDIR)/cover.out
+test: $(BUILDDIR)/cover.out test-c-plugin
+
+.PHONY: test-c-plugin
+test-c-plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so testing/cplugin/control_file_test.c openvpn-plugin-mfa-auth.c
+	$(CC) -I. -I./build -Wall -Wextra -Werror -o $(BUILDDIR)/cplugin-control-file-test testing/cplugin/control_file_test.c -ldl
+	$(BUILDDIR)/cplugin-control-file-test
 
 .PHONY: coverage
 coverage: $(BUILDDIR)/coverage.html
@@ -86,7 +91,7 @@ badge: $(BUILDDIR)/cover-badge.out
 $(BUILDDIR)/cover.out: $(GO_SOURCES) | $(BUILDDIR)
 	# Ensure tests wont fail because of crappy permissions
 	chmod -R go-rwx testing/fixtures
-	go test ./pkg/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
+	go test ./pkg/... ./cmd/... ./lib/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
 
 # Creates the coverage.html
 $(BUILDDIR)/coverage.html: $(BUILDDIR)/cover.out
