@@ -11,6 +11,7 @@
 package duoAuthApi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -37,18 +38,26 @@ func (auth *DuoAuthApi) parseUrl() string {
 // validate the server public key against our list of pinned key fingerprint
 func (auth *DuoAuthApi) Setup() (err error) {
 	log.Trace().Msg("duoAuthApi.Setup()")
+	if auth.ProviderConfig == nil {
+		return errors.New("missing param iKey or sKey")
+	}
+	if auth.ProviderConfig.Timeout <= 0 {
+		return errors.New("invalid Timeout")
+	}
 	var pool *http.Client
 	if pool, err = auth.ApiConfig.ApiInitPool(); err != nil {
 		return err
 	}
+	pool.Timeout = time.Duration(auth.ProviderConfig.Timeout) * time.Second
 	auth.pool = pool
 	api := duo.NewDuoApi(auth.ProviderConfig.Ikey,
 		auth.ProviderConfig.Skey,
 		auth.parseUrl(),
-		"Algolia Bastion",
-		duo.SetTimeout(time.Duration(auth.ProviderConfig.Timeout)*time.Second))
+		"Algolia Bastion")
 
 	auth.duoApi = duoauth.NewAuthApi(*api)
+	// The custom HTTP client replaces the Duo SDK clients, so it must carry
+	// the configured timeout as well as the pinned transport.
 	auth.duoApi.SetCustomHTTPClient(pool)
 	return nil
 }

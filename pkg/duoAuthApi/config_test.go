@@ -22,6 +22,13 @@ func TestParseConfig(t *testing.T) {
 		a := New()
 		cfg, _ := ini.Load("../../testing/fixtures/validator/valid-duo.ini")
 		err := a.ParseConfig(cfg)
-		assert.Nil(t, err)
+		assert.NoError(t, err)
+		assert.Equal(t, 30, a.ProviderConfig.Timeout)
+	})
+	t.Run("Invalid timeout", func(t *testing.T) {
+		a := New()
+		cfg, err := ini.Load([]byte("[DuoAPI]\nIkey: ikey\nSkey: skey\nTimeout: 0\n"))
+		assert.NoError(t, err)
+		assert.EqualError(t, a.ParseConfig(cfg), "invalid Timeout")
 	})
 }

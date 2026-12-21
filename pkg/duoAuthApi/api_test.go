@@ -13,8 +13,10 @@ package duoAuthApi
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/authApi"
 )
 
@@ -34,4 +36,27 @@ func TestDuoParseUrl(t *testing.T) {
 			assert.Equal(t, expected, a.parseUrl())
 		})
 	}
+}
+
+func TestDuoSetupUsesConfiguredTimeout(t *testing.T) {
+	a := New()
+	a.ApiConfig.Url = "https://127.0.0.1:2446"
+	a.ProviderConfig = &ProviderApiConfig{
+		Ikey:    ikey,
+		Skey:    skey,
+		Timeout: 45,
+	}
+	require.NoError(t, a.Setup())
+	assert.Equal(t, 45*time.Second, a.getPool().Timeout)
+}
+
+func TestDuoSetupRejectsInvalidTimeout(t *testing.T) {
+	a := New()
+	a.ApiConfig.Url = "https://127.0.0.1:2446"
+	a.ProviderConfig = &ProviderApiConfig{
+		Ikey:    ikey,
+		Skey:    skey,
+		Timeout: 0,
+	}
+	assert.EqualError(t, a.Setup(), "invalid Timeout")
 }

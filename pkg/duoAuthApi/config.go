@@ -32,6 +32,10 @@ func (auth *DuoAuthApi) ParseConfig(cfg *ini.File) error {
 		log.Error().Msg("Missing Duo key parameter")
 		return errors.New("missing param iKey or sKey")
 	}
+	if auth.ProviderConfig.Timeout <= 0 {
+		log.Error().Msg("Invalid Timeout, it should be greater than 0")
+		return errors.New("invalid Timeout")
+	}
 
 	return nil
 }
