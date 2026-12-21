@@ -1,6 +1,6 @@
 module gopkg.in/algolia/openvpn-auth-okta.v3
 
-go 1.26.0
+go 1.27
 
 require (
 	github.com/duosecurity/duo_api_golang v0.3.0
