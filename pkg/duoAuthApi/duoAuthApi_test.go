@@ -96,7 +96,7 @@ func commonAuthTest(authTests []authTest, t *testing.T) {
 
 				if strings.ToUpper(req.method) == "GET" {
 					l = l.Get(req.path).
-						MatchHeader("User-Agent", "Algolia Bastion duo_api_golang/0.2.0").
+						MatchHeader("User-Agent", "Algolia Bastion duo_api_golang/0.3.0 ca_bundle/1.0 (ca_pinning=enabled)").
 						MatchHeader("Authorization", "^Basic .*").
 						MatchHeader("Date", "")
 					for k, v := range req.headers {
