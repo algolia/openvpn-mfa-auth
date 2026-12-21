@@ -1,7 +1,7 @@
-Name: openvpn-auth-okta
+Name: openvpn-mfa-auth
 Version: 2.8.6
 Release: 1%{?dist}
-Summary: Go programming language
+Summary: OpenVPN MFA authentication plugin, library and CLI
 Group: Productivity/Networking/Security
 License: MPL-2.0
 URL: https://github.com/algolia/openvpn-auth-okta
@@ -12,8 +12,8 @@ Source99: %{name}.rpmlintrc
 BuildRequires: golang-1.26
 BuildRequires: gcc
 BuildRequires: make
-Requires: libokta-auth-validator = %{version}
-Requires: okta-auth-validator-common = %{version}
+Requires: libopenvpn-mfa-auth = %{version}
+Requires: openvpn-mfa-auth-common = %{version}
 
 BuildRoot: %{_tmppath}/%{name}-%{version}-build
 
@@ -22,37 +22,37 @@ BuildRoot: %{_tmppath}/%{name}-%{version}-build
 %global debug_package %{nil}
 
 %description
-This is a plugin for OpenVPN (Community Edition) that authenticates users directly against Okta, with support for MFA.
+This is a plugin for OpenVPN (Community Edition) that authenticates users against external MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
 
-%package -n okta-auth-validator
-Summary: Command line tool to authenticate against Okta
-Requires: okta-auth-validator-common = %{version}
+%package -n openvpn-mfa-auth-cli
+Summary: Command line tool for OpenVPN MFA authentication
+Requires: openvpn-mfa-auth-common = %{version}
 
-%description -n okta-auth-validator
-This is a command line tool that authenticates users directly against Okta, with support for MFA.
+%description -n openvpn-mfa-auth-cli
+This is a command line tool that authenticates users against external MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
-%package -n libokta-auth-validator
-Summary: Shared library to authenticate against Okta
-Requires: okta-auth-validator-common = %{version}
+%package -n libopenvpn-mfa-auth
+Summary: Shared library for OpenVPN MFA authentication
+Requires: openvpn-mfa-auth-common = %{version}
 
-%description -n libokta-auth-validator
-Shared library that allows to authenticates user directly against Okta, with support for MFA.
+%description -n libopenvpn-mfa-auth
+Shared library that authenticates users against external MFA providers (Okta, Duo, Auth0, Cognito and Keycloak).
 
 
-%package -n libokta-auth-validator-devel
-Summary: Development files for libokta-auth-validator
+%package -n libopenvpn-mfa-auth-devel
+Summary: Development files for libopenvpn-mfa-auth
 Group: Development/Tools/Other
-Requires: libokta-auth-validator = %{version}
+Requires: libopenvpn-mfa-auth = %{version}
 
-%description -n libokta-auth-validator-devel
-Development files for libokta-auth-validator, a shared library that allows to authenticates user directly against Okta, with support for MFA.
+%description -n libopenvpn-mfa-auth-devel
+Development files for libopenvpn-mfa-auth, a shared library that authenticates users against external MFA providers.
 
-%package -n okta-auth-validator-common
-Summary: Config files for libokta-auth-validator
+%package -n openvpn-mfa-auth-common
+Summary: Config files for openvpn-mfa-auth
 
-%description -n okta-auth-validator-common
-Config files for openvpn-auth-okta, okta-auth-validator, libokta-auth-validator
+%description -n openvpn-mfa-auth-common
+Config files for openvpn-mfa-auth, openvpn-mfa-auth-cli and libopenvpn-mfa-auth
 
 
 %prep
@@ -68,21 +68,21 @@ make DESTDIR=%{buildroot} LIB_PREFIX=%{_libdir} install
 %files
 %dir %{_libdir}/openvpn
 %dir %{plugin_dir}/
-%attr(0644,root,root) %{plugin_dir}/openvpn-plugin-auth-okta.so
+%attr(0644,root,root) %{plugin_dir}/openvpn-plugin-mfa-auth.so
 
-%files -n okta-auth-validator-common
-%dir /etc/okta-auth-validator/
-%attr(0644,root,root) %config(noreplace) /etc/okta-auth-validator/pinset.cfg
-%attr(0640,root,root) %config(noreplace) /etc/okta-auth-validator/api.ini
+%files -n openvpn-mfa-auth-common
+%dir /etc/openvpn-mfa-auth/
+%attr(0644,root,root) %config(noreplace) /etc/openvpn-mfa-auth/pinset.cfg
+%attr(0640,root,root) %config(noreplace) /etc/openvpn-mfa-auth/api.ini
 
-%files -n okta-auth-validator
-%attr(0755,root,root) /usr/bin/okta-auth-validator
+%files -n openvpn-mfa-auth-cli
+%attr(0755,root,root) /usr/bin/openvpn-mfa-auth
 
-%files -n libokta-auth-validator
-%attr(0644,root,root) %{_libdir}/libokta-auth-validator.so
+%files -n libopenvpn-mfa-auth
+%attr(0644,root,root) %{_libdir}/libopenvpn-mfa-auth.so
 
-%files -n libokta-auth-validator-devel
-%attr(0644,root,root) %{_includedir}/libokta-auth-validator.h
+%files -n libopenvpn-mfa-auth-devel
+%attr(0644,root,root) %{_includedir}/libopenvpn-mfa-auth.h
 
 
 %changelog
