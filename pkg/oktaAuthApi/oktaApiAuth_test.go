@@ -398,6 +398,25 @@ func TestOktaAuthPreAuth(t *testing.T) {
 			false,
 			authApi.ErrPreauthUnknownStatus.Error(),
 		},
+
+		{
+			"PreAuth SUCCESS with non-2xx status - failure",
+			false,
+			"",
+			[]authRequest{
+				{
+					"/api/v1/authn",
+					map[string]string{"username": username, "password": password},
+					http.StatusUnauthorized,
+					"preauth_success_without_mfa.json",
+				},
+			},
+			false,
+			"",
+			1,
+			false,
+			"pre-authentication failed",
+		},
 	}
 	commonAuthTest(authTests, t)
 }
