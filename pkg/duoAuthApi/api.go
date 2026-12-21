@@ -12,7 +12,6 @@ package duoAuthApi
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -23,13 +22,8 @@ import (
 )
 
 func (auth *DuoAuthApi) parseUrl() string {
-	if duoHost, err := url.Parse(auth.ApiConfig.Url); err == nil {
-		if duoHost.Port() != "" {
-			return fmt.Sprintf("%s:%s", duoHost.Hostname(), duoHost.Port())
-		}
-		if duoHost.Hostname() != "" {
-			return duoHost.Hostname()
-		}
+	if duoHost, err := url.Parse(auth.ApiConfig.Url); err == nil && duoHost.Host != "" {
+		return duoHost.Host
 	}
 	return auth.ApiConfig.Url
 }

@@ -22,11 +22,15 @@ import (
 
 func TestDuoParseUrl(t *testing.T) {
 	urlTests := map[string]string{
-		"toto":                 "toto",
-		"toto.com":             "toto.com",
-		"https://toto.com":     "toto.com",
-		"toto.com:443":         "toto.com:443",
-		"https://toto.com:443": "toto.com:443",
+		"toto":                    "toto",
+		"toto.com":                "toto.com",
+		"https://toto.com":        "toto.com",
+		"toto.com:443":            "toto.com:443",
+		"https://toto.com:443":    "toto.com:443",
+		"https://[::1]":           "[::1]",
+		"https://[::1]:443":       "[::1]:443",
+		"https://user@toto.com":   "toto.com",
+		"https://user@[::1]:2446": "[::1]:2446",
 	}
 	apiCfg := &authApi.APIConfig{}
 	a := &DuoAuthApi{ApiConfig: apiCfg}
