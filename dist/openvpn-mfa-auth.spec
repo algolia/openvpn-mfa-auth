@@ -72,7 +72,7 @@ make DESTDIR=%{buildroot} LIB_PREFIX=%{_libdir} install
 
 %files -n openvpn-mfa-auth-common
 %dir /etc/openvpn-mfa-auth/
-%attr(0644,root,root) %config(noreplace) /etc/openvpn-mfa-auth/pinset.cfg
+%attr(0640,root,root) %config(noreplace) /etc/openvpn-mfa-auth/pinset.cfg
 %attr(0640,root,root) %config(noreplace) /etc/openvpn-mfa-auth/api.ini
 
 %files -n openvpn-mfa-auth-cli

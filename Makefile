@@ -84,7 +84,7 @@ badge: $(BUILDDIR)/cover-badge.out
 # Run tests that generates the cover.out
 $(BUILDDIR)/cover.out: | $(BUILDDIR)
 	# Ensure tests wont fail because of crappy permissions
-	chmod -R g-w,o-w testing/fixtures
+	chmod -R go-rwx testing/fixtures
 	go test ./pkg/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
 
 # Creates the coverage.html
@@ -124,7 +124,7 @@ install: all
 	$(INSTALL) -m644 $(BUILDDIR)/libopenvpn-mfa-auth.h $(DESTDIR)/usr/include/
 	$(INSTALL) -m644 $(BUILDDIR)/openvpn-plugin-mfa-auth.so $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)/
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg ]; then \
-		$(INSTALL) -m644 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
+		$(INSTALL) -m640 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
 	fi
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/api.ini ]; then \
 		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \

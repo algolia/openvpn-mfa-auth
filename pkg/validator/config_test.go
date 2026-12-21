@@ -12,6 +12,7 @@ package validator
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -275,4 +276,67 @@ func TestLoadPinset(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReadConfigFilePermissions(t *testing.T) {
+	content, err := os.ReadFile("../../testing/fixtures/validator/valid-okta.ini")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeConfig := func(t *testing.T, mode os.FileMode) string {
+		t.Helper()
+		dir := t.TempDir()
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "api.ini")
+		if err := os.WriteFile(path, content, mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	t.Run("group read allowed", func(t *testing.T) {
+		v := New()
+		v.configFile = writeConfig(t, 0640)
+		assert.NoError(t, v.readConfigFile())
+	})
+	t.Run("world readable rejected", func(t *testing.T) {
+		v := New()
+		v.configFile = writeConfig(t, 0644)
+		assert.EqualError(t, v.readConfigFile(), "config file permissions are too open")
+	})
+	t.Run("group writable rejected", func(t *testing.T) {
+		v := New()
+		v.configFile = writeConfig(t, 0660)
+		assert.EqualError(t, v.readConfigFile(), "config file permissions are too open")
+	})
+}
+
+func TestLoadPinsetPermissions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "pinset.cfg")
+	if err := os.WriteFile(path, []byte(pin+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	v := New()
+	v.api = oktaAuthApi.New()
+	v.pinsetFile = path
+	assert.EqualError(t, v.loadPinset(), "pinset file permissions are too open")
+
+	if err := os.Chmod(path, 0640); err != nil {
+		t.Fatal(err)
+	}
+	assert.NoError(t, v.loadPinset())
 }

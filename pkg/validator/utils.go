@@ -128,6 +128,17 @@ func modeNotWritable(mode os.FileMode) bool {
 	return mode.Perm()&0o022 == 0
 }
 
+// checkFilePerm ensures a secret/config file is not writable or executable by
+// the group and not accessible at all by other users. Group read is allowed so
+// files can be shared with the OpenVPN group (0640).
+func checkFilePerm(path string) bool {
+	fileInfo, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return fileInfo.Mode().Perm()&0o037 == 0
+}
+
 // Check that path is not group or other writable
 func checkNotWritable(path string) bool {
 	fileInfo, err := os.Stat(path)
