@@ -7,7 +7,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/google/uuid v1.6.0
 	github.com/phuslu/log v1.0.139
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.51.0
 	gopkg.in/h2non/gock.v1 v1.1.2
 	gopkg.in/ini.v1 v1.68.0
 )
