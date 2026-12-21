@@ -1,5 +1,5 @@
 Name: openvpn-mfa-auth
-Version: 1.0.1
+Version: 1.0.2
 Release: 1%{?dist}
 Summary: OpenVPN MFA authentication plugin, library and CLI
 Group: Productivity/Networking/Security
@@ -86,6 +86,13 @@ make DESTDIR=%{buildroot} LIB_PREFIX=%{_libdir} install
 
 
 %changelog
+* Mon Dec 21 2026 Jeremy JACQUE <jeremy.jacque@algolia.com> - 1.0.2-1
+- chore(go): require Go 1.27
+- chore(packaging): require Go 1.27
+- chore(ci,docs): use Go 1.27
+- ci: bump golangci-lint to v2.16.0
+- test(authApi): drain response before reconnect pinning check
+
 * Mon Dec 21 2026 Jeremy JACQUE <jeremy.jacque@algolia.com> - 1.0.1-1
 - chore(doc): update list of available distro / arch
 - refacto(oktaAuthApi): renamed from oktaApiAuth
