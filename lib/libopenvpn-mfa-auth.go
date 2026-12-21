@@ -13,10 +13,10 @@ This lib is meant to be used along with OpenVPN:
 it's purpose is to be dynamically loaded (using dlopen/dlsyms/...)
 by a C "plugin wrapper".
 The following C functions are exported (and interesting):
-  - ArgsAuthValidatorV3* oav_args_from_env(const char* envp[])
+  - ArgsOpenVPNMfaAuth* mfa_auth_args_from_env(const char* envp[])
     that creates an plugin argument dedicated struct from the OPENVPN_PLUGIN env
-  - extern void AuthValidatorV3(ArgsAuthValidatorV3* args)
-    that run the Go AuthValidator authentication (using the previously created struct)
+  - extern void OpenVPNMfaAuth(ArgsOpenVPNMfaAuth* args)
+    that runs the Go OpenVPN MFA authentication (using the previously created struct)
 */
 package main
 
@@ -25,8 +25,8 @@ import (
 )
 
 /*
-#ifndef _AUTH_VALIDATOR_
-#define _AUTH_VALIDATOR_
+#ifndef _OPENVPN_MFA_AUTH_
+#define _OPENVPN_MFA_AUTH_
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,7 +57,7 @@ get_env(const char *name, const char *envp[])
   return "";
 }
 
-// Used to pass arguments to AuthValidatorV3()
+// Used to pass arguments to OpenVPNMfaAuth()
 // None of this should be null, an empty string is at least expected
 typedef struct {
 	const char *CtrFile;
@@ -65,13 +65,13 @@ typedef struct {
 	const char *CN;
 	const char *User;
 	const char *Pass;
-} ArgsAuthValidatorV3;
+} ArgsOpenVPNMfaAuth;
 
 // Extract from envp all what's needed to populate a struct suitable
-// for AuthValidatorV3
+// for OpenVPNMfaAuth
 // The go_args pointer has to be allocated
 static bool
-oav_args_from_env(const char *envp[], ArgsAuthValidatorV3 *go_args)
+mfa_auth_args_from_env(const char *envp[], ArgsOpenVPNMfaAuth *go_args)
 {
   if(go_args)
   {
@@ -100,8 +100,8 @@ func RunValidator(pluginEnv *PluginEnv) {
 	v.WriteControlFile()
 }
 
-//export AuthValidatorV3
-func AuthValidatorV3(args *C.ArgsAuthValidatorV3) {
+//export OpenVPNMfaAuth
+func OpenVPNMfaAuth(args *C.ArgsOpenVPNMfaAuth) {
 	pluginEnv := &PluginEnv{
 		Username:    C.GoString(args.User),
 		CommonName:  C.GoString(args.CN),

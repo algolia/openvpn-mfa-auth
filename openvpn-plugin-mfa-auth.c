@@ -37,7 +37,7 @@
 #include <dlfcn.h>
 
 #include <openvpn-plugin.h>
-#include <libauth-validator.h>
+#include <libopenvpn-mfa-auth.h>
 
 /* Pointers to functions exported from openvpn */
 static plugin_log_t plugin_log = NULL;
@@ -63,7 +63,7 @@ static plugin_log_t plugin_log = NULL;
 struct plugin_context { char dummy; };
 
 /* module name for plugin_log() */
-static char *MODULE = "openvpn-plugin-auth";
+static char *MODULE = "openvpn-plugin-mfa-auth";
 
 /* Require a minimum OpenVPN Plugin API */
 OPENVPN_EXPORT int
@@ -276,47 +276,47 @@ deferred_auth_handler(const char *argv[], const char *envp[])
   void *handle = NULL;
   const char *error;
   char *err_msg = NULL;
-  ArgsAuthValidatorV3* go_args = NULL;
+  ArgsOpenVPNMfaAuth* go_args = NULL;
 
   // Load the Golang c-shared lib
   // dlopen is needed here, otherwise Go runtime wont respect alredy set signal handlers
-  handle = dlopen ("libauth-validator.so", RTLD_LAZY);
+  handle = dlopen ("libopenvpn-mfa-auth.so", RTLD_LAZY);
   if (!handle) {
-    err_msg =  "Can not load libauth-validator.so";
+    err_msg =  "Can not load libopenvpn-mfa-auth.so";
     goto clean_exit;
   }
 
   // Clear any existing error
   dlerror();
 
-  const void *symbol = dlsym(handle, "AuthValidatorV3");
+  const void *symbol = dlsym(handle, "OpenVPNMfaAuth");
   if ((error = dlerror()) != NULL)
   {
-    err_msg = "Error loading AuthValidatorV3 symbol from lib";
+    err_msg = "Error loading OpenVPNMfaAuth symbol from lib";
     goto clean_exit;
   }
-  void (*AuthValidator_V3)(ArgsAuthValidatorV3*) = NULL;
-  memcpy(&AuthValidator_V3, &symbol, sizeof(AuthValidator_V3));
+  void (*OpenVPNMfaAuth_fn)(ArgsOpenVPNMfaAuth*) = NULL;
+  memcpy(&OpenVPNMfaAuth_fn, &symbol, sizeof(OpenVPNMfaAuth_fn));
 
-  // Allocate the struct needed to store AuthValidator args
-  go_args = (ArgsAuthValidatorV3 *) calloc(1, sizeof(ArgsAuthValidatorV3));
+  // Allocate the struct needed to store OpenVPN MFA auth args
+  go_args = (ArgsOpenVPNMfaAuth *) calloc(1, sizeof(ArgsOpenVPNMfaAuth));
   if(!go_args)
   {
-    err_msg = "Error allocating ArgsAuthValidatorV3 struct";
+    err_msg = "Error allocating ArgsOpenVPNMfaAuth struct";
     goto clean_exit;
   }
 
-  // Fill an ArgsAuthValidatorV3 struct from the plugin env
-  if (!oav_args_from_env(envp, go_args))
+  // Fill an ArgsOpenVPNMfaAuth struct from the plugin env
+  if (!mfa_auth_args_from_env(envp, go_args))
   {
-    err_msg = "Error parsing plugin env with oav_args_from_env";
+    err_msg = "Error parsing plugin env with mfa_auth_args_from_env";
     goto clean_exit;
   }
 
-  plugin_log(PLOG_DEBUG, MODULE, "Initialization of the AuthValidator lib succeeded");
+  plugin_log(PLOG_DEBUG, MODULE, "Initialization of the OpenVPN MFA Auth lib succeeded");
 
    // Call the Golang c-shared lib function
-  (*AuthValidator_V3)(go_args);
+  (*OpenVPNMfaAuth_fn)(go_args);
 
 clean_exit:
   if (handle)
