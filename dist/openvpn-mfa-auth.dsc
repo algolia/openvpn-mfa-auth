@@ -8,7 +8,7 @@ DEBTRANSFORM-TAR: openvpn-mfa-auth-1.0.1.tar.xz
 Maintainer: Foundation Squad <foundation@algolia.com>
 Homepage: https://github.com/algolia/openvpn-auth-okta
 Standards-Version: 4.5.10
-Build-Depends: debhelper, make, gcc, golang-1.26
+Build-Depends: debhelper, make, gcc, golang-1.27
 Package-List:
  openvpn-mfa-auth deb base optional arch=any
  openvpn-mfa-auth-cli deb base optional arch=any
