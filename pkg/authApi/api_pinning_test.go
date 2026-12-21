@@ -19,6 +19,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -190,7 +191,9 @@ func TestTransportPinningOnReconnect(t *testing.T) {
 
 	resp, err := client.Get(url)
 	require.NoError(t, err)
-	_ = resp.Body.Close()
+	_, err = io.Copy(io.Discard, resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
 	client.CloseIdleConnections()
