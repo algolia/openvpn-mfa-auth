@@ -1,2 +1,2 @@
-addFilter("statically-linked-binary .*/usr/bin/okta-auth-validator")
-addFilter("shared-lib-without-dependency-information .*/usr/bin/okta-auth-validator")
+addFilter("statically-linked-binary .*/usr/bin/openvpn-mfa-auth")
+addFilter("shared-lib-without-dependency-information .*/usr/bin/openvpn-mfa-auth")

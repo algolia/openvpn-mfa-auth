@@ -10,19 +10,19 @@ branch=$(git rev-parse --abbrev-ref HEAD)
 
 git tag -f -a "v${version}" -m "v${version}"
 
-sed -i'' -e "s/^\(Version: \).*/\1${version}/" dist/openvpn-auth-okta.spec
+sed -i'' -e "s/^\(Version: \).*/\1${version}/" dist/openvpn-mfa-auth.spec
 gbp rpm-ch --packaging-branch="${branch}" \
   --packaging-tag="v%(version)s" \
-  --spec-file=dist/openvpn-auth-okta.spec \
+  --spec-file=dist/openvpn-mfa-auth.spec \
   --git-author \
   --spawn-editor=no
 
-git add dist/openvpn-auth-okta.spec
+git add dist/openvpn-mfa-auth.spec
 git commit -m "chore(dist): Update changelog for ${version} release"
 
-sed -i'' -e "s/^\(DEBTRANSFORM-TAR: openvpn-auth-okta-\).*\(\.tar\.xz\)$/\1${version}\2/" dist/openvpn-auth-okta.dsc
-sed -i'' -e "s/^\(Version: \).*/\1${version}/" dist/openvpn-auth-okta.dsc
-git add dist/openvpn-auth-okta.dsc
+sed -i'' -e "s/^\(DEBTRANSFORM-TAR: openvpn-mfa-auth-\).*\(\.tar\.xz\)$/\1${version}\2/" dist/openvpn-mfa-auth.dsc
+sed -i'' -e "s/^\(Version: \).*/\1${version}/" dist/openvpn-mfa-auth.dsc
+git add dist/openvpn-mfa-auth.dsc
 
 gbp dch --debian-branch="${branch}" \
   -c --commit-msg="chore(debian): Update changelog for %(version)s release" \
