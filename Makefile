@@ -28,17 +28,17 @@ GOPLUGIN_LDFLAGS := -ldflags '-s -w -extldflags "-static -O3 -fno-plt -flto=auto
 GOPLUGIN_FLAGS := -trimpath -buildmode=pie -a $(GOPLUGIN_LDFLAGS)
 
 ifeq ($(UNAME_S),Linux)
-LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-soname,libauth-validator.so'
-CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-soname,openvpn-plugin-auth.so
+LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-soname,libopenvpn-mfa-auth.so'
+CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-soname,openvpn-plugin-mfa-auth.so
 else
 # MacOs X
-LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-install_name,libauth-validator.so'
-CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-install_name,openvpn-plugin-auth.so
+LIBOKTA_LDFLAGS := -ldflags '-s -w -extldflags -Wl,-install_name,libopenvpn-mfa-auth.so'
+CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-install_name,openvpn-plugin-mfa-auth.so
 endif
 LIBOKTA_FLAGS := -trimpath -buildmode=c-shared $(LIBOKTA_LDFLAGS)
 
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
-PLUGIN_DEPS := $(BUILDDIR)/libauth-validator.so $(BUILDDIR)/openvpn-plugin-auth.o openvpn-plugin.h
+PLUGIN_DEPS := $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o openvpn-plugin.h
 
 .PHONY: all
 all: binary plugin
@@ -51,21 +51,21 @@ $(BUILDDIR)/%.o: %.c | $(BUILDDIR)
 
 # Build the plugin as a standalone binary
 .PHONY: binary
-binary: $(BUILDDIR)/auth-validator
-$(BUILDDIR)/auth-validator: cmd/auth-validator/main.go $(PKG_SRC) | $(BUILDDIR)
-	CGO_ENABLED=$(CGO) go build $(GOPLUGIN_FLAGS) -o $(BUILDDIR)/auth-validator cmd/auth-validator/main.go
+binary: $(BUILDDIR)/openvpn-mfa-auth
+$(BUILDDIR)/openvpn-mfa-auth: cmd/openvpn-mfa-auth/main.go $(PKG_SRC) | $(BUILDDIR)
+	CGO_ENABLED=$(CGO) go build $(GOPLUGIN_FLAGS) -o $(BUILDDIR)/openvpn-mfa-auth cmd/openvpn-mfa-auth/main.go
 
-# Build the openvpn-plugin-auth plugin (linked against the Go c-shared lib)
-$(BUILDDIR)/openvpn-plugin-auth.so: $(PLUGIN_DEPS)
-	$(CC) $(CPLUGIN_LDFLAGS) -o $(BUILDDIR)/openvpn-plugin-auth.so $(BUILDDIR)/openvpn-plugin-auth.o
+# Build the openvpn-plugin-mfa-auth plugin (linked against the Go c-shared lib)
+$(BUILDDIR)/openvpn-plugin-mfa-auth.so: $(PLUGIN_DEPS)
+	$(CC) $(CPLUGIN_LDFLAGS) -o $(BUILDDIR)/openvpn-plugin-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o
 
-# Build the auth-validator shared lib (Golang c-shared)
-$(BUILDDIR)/libauth-validator.so: lib/libauth-validator.go $(PKG_SRC) | $(BUILDDIR)
-	go build $(LIBOKTA_FLAGS) -o $(BUILDDIR)/libauth-validator.so lib/libauth-validator.go
+# Build the openvpn-mfa-auth shared lib (Golang c-shared)
+$(BUILDDIR)/libopenvpn-mfa-auth.so: lib/libopenvpn-mfa-auth.go $(PKG_SRC) | $(BUILDDIR)
+	go build $(LIBOKTA_FLAGS) -o $(BUILDDIR)/libopenvpn-mfa-auth.so lib/libopenvpn-mfa-auth.go
 
 # Build all shared libraries
 .PHONY: plugin
-plugin: $(BUILDDIR)/libauth-validator.so $(BUILDDIR)/openvpn-plugin-auth.so
+plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.so
 
 .PHONY: test
 test: $(BUILDDIR)/cover.out
@@ -107,27 +107,27 @@ golang-lint:
 	golangci-lint run
 
 .PHONY: cpp-lint
-cpp-lint: $(BUILDDIR)/libauth-validator.so
+cpp-lint: $(BUILDDIR)/libopenvpn-mfa-auth.so
 	cppcheck $(INC) --enable=all --disable=missingInclude --check-level=exhaustive --inline-suppr *.c
 
 .PHONY: gcc-analyzer
-gcc-analyzer: $(BUILDDIR)/libauth-validator.so
-	$(CC) $(CFLAGS) -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wformat=2 -fanalyzer -Werror -c openvpn-plugin-auth.c -o $(BUILDDIR)/openvpn-plugin-auth.analyzer.o
+gcc-analyzer: $(BUILDDIR)/libopenvpn-mfa-auth.so
+	$(CC) $(CFLAGS) -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wformat=2 -fanalyzer -Werror -c openvpn-plugin-mfa-auth.c -o $(BUILDDIR)/openvpn-plugin-mfa-auth.analyzer.o
 
 install: all
 	mkdir -p $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)
-	mkdir -p $(DESTDIR)/etc/auth-validator/
+	mkdir -p $(DESTDIR)/etc/openvpn-mfa-auth/
 	mkdir -p $(DESTDIR)/usr/include
 	mkdir -p $(DESTDIR)/usr/bin
-	$(INSTALL) -m755 $(BUILDDIR)/auth-validator $(DESTDIR)/usr/bin/
-	$(INSTALL) -m644 $(BUILDDIR)/libauth-validator.so $(DESTDIR)/$(LIB_PREFIX)/
-	$(INSTALL) -m644 $(BUILDDIR)/libauth-validator.h $(DESTDIR)/usr/include/
-	$(INSTALL) -m644 $(BUILDDIR)/openvpn-plugin-auth.so $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)/
-	if [ ! -f $(DESTDIR)/etc/auth-validator/pinset.cfg ]; then \
-		$(INSTALL) -m644 config/pinset.cfg $(DESTDIR)/etc/auth-validator/pinset.cfg; \
+	$(INSTALL) -m755 $(BUILDDIR)/openvpn-mfa-auth $(DESTDIR)/usr/bin/
+	$(INSTALL) -m644 $(BUILDDIR)/libopenvpn-mfa-auth.so $(DESTDIR)/$(LIB_PREFIX)/
+	$(INSTALL) -m644 $(BUILDDIR)/libopenvpn-mfa-auth.h $(DESTDIR)/usr/include/
+	$(INSTALL) -m644 $(BUILDDIR)/openvpn-plugin-mfa-auth.so $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)/
+	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg ]; then \
+		$(INSTALL) -m644 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
 	fi
-	if [ ! -f $(DESTDIR)/etc/auth-validator/api.ini ]; then \
-		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/auth-validator/api.ini; \
+	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/api.ini ]; then \
+		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \
 	fi
 
 .PHONY: clean
