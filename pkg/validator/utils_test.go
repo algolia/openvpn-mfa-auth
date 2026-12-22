@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/keycloakAuthApi"
 )
 
@@ -221,7 +222,7 @@ func TestCheckControlFilePerm(t *testing.T) {
 		},
 		{
 			"Test valid control file permissions - success",
-			"../../testing/fixtures/validator/valid_control_file",
+			controlFile,
 			0600,
 			"",
 		},
@@ -261,4 +262,21 @@ func TestCheckControlFilePerm(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckControlFilePermRejectsWritableAncestor(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.Chmod(root, 0700))
+	ancestor := filepath.Join(root, "ancestor")
+	require.NoError(t, os.Mkdir(ancestor, 0775))
+	require.NoError(t, os.Chmod(ancestor, 0775))
+	dir := filepath.Join(ancestor, "ctrl")
+	require.NoError(t, os.Mkdir(dir, 0700))
+	require.NoError(t, os.Chmod(dir, 0700))
+	path := filepath.Join(dir, "auth_control_file")
+	require.NoError(t, os.WriteFile(path, []byte(""), 0600))
+
+	v := New()
+	v.controlFile = path
+	assert.EqualError(t, v.checkControlFilePerm(), "control file ancestor writable by non-owners")
 }

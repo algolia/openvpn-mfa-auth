@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/phuslu/log"
@@ -97,12 +98,54 @@ func (validator *OpenVPNValidator) checkControlFilePerm() error {
 	}
 
 	dirName := filepath.Dir(validator.controlFile)
-	if !checkNotWritable(dirName) {
-		log.Error().Msgf("Refusing to authenticate. The directory containing the file \"%s\" must not be writable by non-owners.",
-			validator.controlFile)
-		return errors.New("control file dir writable by non-owners")
+	if err := checkControlFileDir(dirName); err != nil {
+		log.Error().Msgf("Refusing to authenticate. The directory containing the file \"%s\" is unsafe: %s",
+			validator.controlFile, err)
+		return err
 	}
 	return nil
+}
+
+// checkControlFileDir validates the control file's directory and every
+// ancestor up to the filesystem root so a writable ancestor cannot replace
+// the directory between validation and opening the file.
+func checkControlFileDir(dirName string) error {
+	resolved, err := filepath.EvalSymlinks(dirName)
+	if err != nil {
+		return errors.New("cannot inspect control file directory")
+	}
+	abs, err := filepath.Abs(resolved)
+	if err != nil {
+		return errors.New("cannot inspect control file directory")
+	}
+	info, err := os.Stat(abs)
+	if err != nil || !info.IsDir() || !ownerTrusted(info) || !modeNotWritable(info.Mode()) {
+		return errors.New("control file dir writable by non-owners")
+	}
+
+	for parent := filepath.Dir(abs); ; parent = filepath.Dir(parent) {
+		parentInfo, err := os.Stat(parent)
+		if err != nil || !parentInfo.IsDir() || !ownerTrusted(parentInfo) {
+			return errors.New("unsafe control file directory ancestry")
+		}
+		mode := parentInfo.Mode()
+		if mode.Perm()&0o022 != 0 && mode&os.ModeSticky == 0 {
+			return errors.New("control file ancestor writable by non-owners")
+		}
+		if parent == filepath.Dir(parent) {
+			break
+		}
+	}
+	return nil
+}
+
+// ownerTrusted reports whether a path is owned by root or the current user.
+func ownerTrusted(info os.FileInfo) bool {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return true
+	}
+	return st.Uid == 0 || int(st.Uid) == os.Geteuid()
 }
 
 // get an env var by its name, returns the fallback if not found
