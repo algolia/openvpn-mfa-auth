@@ -1,3 +1,5 @@
+#include <time.h>
+
 #include "../../openvpn-plugin-mfa-auth.c"
 
 static int failures = 0;
@@ -31,6 +33,38 @@ static void write_control_file(const char *path, const char *value)
   const char *envp[2] = {env, NULL};
   write_auth_control_file(envp, value);
   free(env);
+}
+
+static int write_control_file_bounded(const char *path, const char *value)
+{
+  pid_t pid = fork();
+  if (pid < 0)
+  {
+    perror("fork");
+    return 0;
+  }
+  if (pid == 0)
+  {
+    write_control_file(path, value);
+    _exit(0);
+  }
+  for (int i = 0; i < 200; ++i)
+  {
+    pid_t result = waitpid(pid, NULL, WNOHANG);
+    if (result == pid)
+    {
+      return 1;
+    }
+    if (result < 0)
+    {
+      break;
+    }
+    const struct timespec delay = {0, 10000000L};
+    nanosleep(&delay, NULL);
+  }
+  kill(pid, SIGKILL);
+  waitpid(pid, NULL, 0);
+  return 0;
 }
 
 static int read_file(const char *path, char *buf, size_t size)
@@ -110,6 +144,18 @@ int main(void)
   write_control_file(link_path, "0");
   check(read_file(target, content, sizeof(content)) && strcmp(content, "safe") == 0,
         "refuses to follow control file symlink");
+
+  /* A FIFO must not block the writer before the regular-file check. */
+  char *fifo_path = join2(root, "/fifo");
+  if (mkfifo(fifo_path, 0600) != 0)
+  {
+    perror("mkfifo");
+    return 1;
+  }
+  check(write_control_file_bounded(fifo_path, "0"),
+        "does not block on FIFO control file");
+  remove(fifo_path);
+  free(fifo_path);
 
   /* File in a group-writable directory is not created. */
   char *unsafe_dir = join2(root, "/unsafe_dir");

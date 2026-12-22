@@ -124,38 +124,112 @@ mode_not_writable_by_group_or_other(mode_t mode)
 }
 
 static int
-control_file_dir_is_safe(const char *path)
+owner_is_trusted(const struct stat *st)
+{
+  return st->st_uid == 0 || st->st_uid == geteuid();
+}
+
+static int
+directory_chain_is_safe(const char *dir_path)
+{
+  char *resolved = realpath(dir_path, NULL);
+  if (!resolved)
+  {
+    return 0;
+  }
+
+  int safe = 0;
+  const size_t len = strlen(resolved);
+  for (size_t i = 1; i <= len; ++i)
+  {
+    if (i != len && resolved[i] != '/')
+    {
+      continue;
+    }
+    const char saved = resolved[i];
+    resolved[i] = '\0';
+    struct stat st;
+    if (stat(resolved, &st) != 0 || !S_ISDIR(st.st_mode) || !owner_is_trusted(&st))
+    {
+      resolved[i] = saved;
+      goto out;
+    }
+    if (i == len)
+    {
+      if (!mode_not_writable_by_group_or_other(st.st_mode))
+      {
+        resolved[i] = saved;
+        goto out;
+      }
+    }
+    else if (!mode_not_writable_by_group_or_other(st.st_mode)
+             && (st.st_mode & S_ISVTX) == 0)
+    {
+      resolved[i] = saved;
+      goto out;
+    }
+    resolved[i] = saved;
+  }
+  safe = 1;
+out:
+  free(resolved);
+  return safe;
+}
+
+static int
+open_control_file_parent(const char *path, const char **base_name)
 {
   const char *slash = strrchr(path, '/');
-  char *dir = NULL;
   const char *dir_path = ".";
-  struct stat st;
-  int safe = 0;
+  char *dir = NULL;
 
-  if (slash == path)
+  if (slash == NULL)
   {
-    dir_path = "/";
+    *base_name = path;
   }
-  else if (slash != NULL)
+  else
   {
-    const size_t dir_len = (size_t)(slash - path);
-    dir = malloc(dir_len + 1);
-    if (!dir)
+    *base_name = slash + 1;
+    if (slash == path)
     {
-      return 0;
+      dir_path = "/";
     }
-    memcpy(dir, path, dir_len);
-    dir[dir_len] = '\0';
-    dir_path = dir;
+    else
+    {
+      const size_t dir_len = (size_t)(slash - path);
+      dir = malloc(dir_len + 1);
+      if (!dir)
+      {
+        return -1;
+      }
+      memcpy(dir, path, dir_len);
+      dir[dir_len] = '\0';
+      dir_path = dir;
+    }
   }
 
-  if (stat(dir_path, &st) == 0 && S_ISDIR(st.st_mode)
-      && mode_not_writable_by_group_or_other(st.st_mode))
+  if (!**base_name || !strcmp(*base_name, ".") || !strcmp(*base_name, "..")
+      || !directory_chain_is_safe(dir_path))
   {
-    safe = 1;
+    free(dir);
+    return -1;
   }
+
+  const int dir_fd = open(dir_path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   free(dir);
-  return safe;
+  if (dir_fd < 0)
+  {
+    return -1;
+  }
+
+  struct stat st;
+  if (fstat(dir_fd, &st) != 0 || !S_ISDIR(st.st_mode) || !owner_is_trusted(&st)
+      || !mode_not_writable_by_group_or_other(st.st_mode))
+  {
+    (void)close(dir_fd);
+    return -1;
+  }
+  return dir_fd;
 }
 
 static int
@@ -206,12 +280,16 @@ write_auth_control_file(const char *envp[], const char *value)
     return;
   }
 
-  if (!control_file_dir_is_safe(path))
+  const char *base_name = NULL;
+  const int dir_fd = open_control_file_parent(path, &base_name);
+  if (dir_fd < 0)
   {
     return;
   }
-
-  int fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, S_IRUSR | S_IWUSR);
+  const int fd = openat(dir_fd, base_name,
+                        O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+                        S_IRUSR | S_IWUSR);
+  (void)close(dir_fd);
   if (fd < 0)
   {
     return;
