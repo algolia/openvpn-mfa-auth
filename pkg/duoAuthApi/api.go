@@ -36,7 +36,7 @@ func (auth *DuoAuthApi) Setup() (err error) {
 		return errors.New("missing param iKey or sKey")
 	}
 	if auth.ProviderConfig.Timeout <= 0 {
-		return errors.New("invalid Timeout")
+		return errors.New("invalid timeout")
 	}
 	var pool *http.Client
 	if pool, err = auth.ApiConfig.ApiInitPool(); err != nil {

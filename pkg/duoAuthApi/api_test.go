@@ -62,5 +62,5 @@ func TestDuoSetupRejectsInvalidTimeout(t *testing.T) {
 		Skey:    skey,
 		Timeout: 0,
 	}
-	assert.EqualError(t, a.Setup(), "invalid Timeout")
+	assert.EqualError(t, a.Setup(), "invalid timeout")
 }

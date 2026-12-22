@@ -29,6 +29,6 @@ func TestParseConfig(t *testing.T) {
 		a := New()
 		cfg, err := ini.Load([]byte("[DuoAPI]\nIkey: ikey\nSkey: skey\nTimeout: 0\n"))
 		assert.NoError(t, err)
-		assert.EqualError(t, a.ParseConfig(cfg), "invalid Timeout")
+		assert.EqualError(t, a.ParseConfig(cfg), "invalid timeout")
 	})
 }
