@@ -417,6 +417,25 @@ func TestOktaAuthPreAuth(t *testing.T) {
 			false,
 			"pre-authentication failed",
 		},
+
+		{
+			"PreAuth MFA required with non-2xx status - failure",
+			false,
+			"",
+			[]authRequest{
+				{
+					"/api/v1/authn",
+					map[string]string{"username": username, "password": password},
+					http.StatusUnauthorized,
+					"preauth_push_mfa_required.json",
+				},
+			},
+			false,
+			"",
+			1,
+			false,
+			"pre-authentication failed",
+		},
 	}
 	commonAuthTest(authTests, t)
 }
