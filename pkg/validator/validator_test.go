@@ -14,7 +14,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 	_ "unsafe"
 
 	"github.com/stretchr/testify/assert"
@@ -158,4 +160,28 @@ func TestWriteControlFileRejectsSymlink(t *testing.T) {
 	content, err := os.ReadFile(target)
 	require.NoError(t, err)
 	assert.Equal(t, "unchanged", string(content))
+}
+
+func TestWriteControlFileRejectsFIFO(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Chmod(dir, 0700))
+	path := filepath.Join(dir, "auth_control_file")
+	if err := syscall.Mkfifo(path, 0600); err != nil {
+		t.Skipf("mkfifo unsupported: %v", err)
+	}
+
+	v := New()
+	v.controlFile = path
+	v.isUserValid = true
+
+	done := make(chan struct{})
+	go func() {
+		v.WriteControlFile()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("WriteControlFile blocked on FIFO control file")
+	}
 }

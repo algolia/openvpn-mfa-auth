@@ -178,7 +178,10 @@ func (validator *OpenVPNValidator) WriteControlFile() {
 		valToWrite = []byte("1")
 	}
 
-	fd, err := os.OpenFile(validator.controlFile, os.O_WRONLY|os.O_CREATE|syscall.O_NOFOLLOW, 0600)
+	// O_NONBLOCK prevents a blocking open if the path was swapped for a FIFO
+	// between the permission check and this open; the regular-file check below
+	// still runs before any write.
+	fd, err := os.OpenFile(validator.controlFile, os.O_WRONLY|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if err != nil {
 		log.Error().Msgf("Failed to open OpenVPN control file \"%s\": %s",
 			validator.controlFile,
