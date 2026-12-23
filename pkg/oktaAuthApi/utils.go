@@ -137,5 +137,13 @@ func (auth *OktaAuthApi) preChecks() (PreAuthResponse, error) {
 		return PreAuthResponse{}, err
 	}
 
+	// Okta returns LOCKED_OUT with a non-2xx status code. Any other authn
+	// status, including SUCCESS and MFA statuses, must be rejected when the
+	// HTTP status says the request failed.
+	if code != 200 && code != 202 && preAuthRes.Status != "LOCKED_OUT" {
+		log.Warn().Msgf("pre-authentication failed: HTTP status %d with %s status", code, preAuthRes.Status)
+		return PreAuthResponse{}, errors.New("pre-authentication failed")
+	}
+
 	return preAuthRes, nil
 }

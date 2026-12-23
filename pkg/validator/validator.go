@@ -14,7 +14,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
+	"syscall"
 
 	"github.com/google/uuid"
 	"github.com/phuslu/log"
@@ -40,6 +42,7 @@ type OpenVPNValidator struct {
 	controlFile     string
 	sessionId       string
 	api             authApi.AuthApi
+	logLevelForced  bool
 }
 
 // Returns a validator:
@@ -49,9 +52,11 @@ func New(args ...string) *OpenVPNValidator {
 	api := oktaAuthApi.New()
 	luuid := uuid.NewString()
 	defaultLevel := "INFO"
+	logLevelForced := false
 	if len(args) > 0 {
 		if slices.Contains([]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}, args[0]) {
 			defaultLevel = args[0]
+			logLevelForced = true
 		}
 	}
 	v := &OpenVPNValidator{
@@ -61,9 +66,20 @@ func New(args ...string) *OpenVPNValidator {
 		configFile:      "",
 		sessionId:       luuid,
 		api:             api,
+		logLevelForced:  logLevelForced,
 	}
 	v.initLogFormatter(log.ParseLevel(defaultLevel))
 	return v
+}
+
+// SetConfigFile overrides the default api.ini search path.
+func (validator *OpenVPNValidator) SetConfigFile(path string) {
+	validator.configFile = path
+}
+
+// SetPinsetFile overrides the default pinset.cfg search path.
+func (validator *OpenVPNValidator) SetPinsetFile(path string) {
+	validator.pinsetFile = path
 }
 
 // Setup the validator depending on the way it's invoked
@@ -162,7 +178,57 @@ func (validator *OpenVPNValidator) WriteControlFile() {
 	if validator.isUserValid {
 		valToWrite = []byte("1")
 	}
-	if err := os.WriteFile(validator.controlFile, valToWrite, 0600); err != nil {
+
+	// Open the parent directory once and create/open the control file relative
+	// to that pinned descriptor so a replaced ancestor cannot redirect the
+	// open. O_NONBLOCK prevents a blocking open if the path was swapped for a
+	// FIFO; the regular-file check below still runs before any write.
+	dirName := filepath.Dir(validator.controlFile)
+	root, err := os.OpenRoot(dirName)
+	if err != nil {
+		log.Error().Msgf("Failed to open OpenVPN control file directory \"%s\": %s", dirName, err)
+		return
+	}
+	defer func() { _ = root.Close() }()
+	dirInfo, err := root.Stat(".")
+	if err != nil || !dirInfo.IsDir() || !ownerTrusted(dirInfo) || !modeNotWritable(dirInfo.Mode()) {
+		log.Error().Msgf("Refusing to write to unsafe OpenVPN control file directory \"%s\"", dirName)
+		return
+	}
+
+	baseName := filepath.Base(validator.controlFile)
+	if baseName == "." || baseName == string(filepath.Separator) {
+		log.Error().Msgf("Refusing to write to unsafe OpenVPN control file \"%s\"", validator.controlFile)
+		return
+	}
+	fd, err := root.OpenFile(baseName, os.O_WRONLY|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
+	if err != nil {
+		log.Error().Msgf("Failed to open OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	defer func() { _ = fd.Close() }()
+
+	fileInfo, err := fd.Stat()
+	if err != nil {
+		log.Error().Msgf("Failed to inspect OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	if !fileInfo.Mode().IsRegular() || !modeNotWritable(fileInfo.Mode()) {
+		log.Error().Msgf("Refusing to write to unsafe OpenVPN control file \"%s\"",
+			validator.controlFile)
+		return
+	}
+	if err := fd.Truncate(0); err != nil {
+		log.Error().Msgf("Failed to truncate OpenVPN control file \"%s\": %s",
+			validator.controlFile,
+			err)
+		return
+	}
+	if _, err := fd.Write(valToWrite); err != nil {
 		log.Error().Msgf("Failed to write to OpenVPN control file \"%s\": %s",
 			validator.controlFile,
 			err)

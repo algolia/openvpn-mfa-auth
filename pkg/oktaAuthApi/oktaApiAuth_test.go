@@ -124,6 +124,12 @@ func commonAuthTest(authTests []authTest, t *testing.T) {
 			} else {
 				if assert.Error(t, err) {
 					assert.EqualError(t, err, test.errMsg)
+					switch test.errMsg {
+					case authApi.ErrTOTPFailed.Error():
+						assert.ErrorIs(t, err, authApi.ErrTOTPFailed)
+					case authApi.ErrPushFailed.Error(), "push MFA timeout":
+						assert.ErrorIs(t, err, authApi.ErrPushFailed)
+					}
 				}
 			}
 			if !test.unmatchedReq {
@@ -392,6 +398,44 @@ func TestOktaAuthPreAuth(t *testing.T) {
 			false,
 			authApi.ErrPreauthUnknownStatus.Error(),
 		},
+
+		{
+			"PreAuth SUCCESS with non-2xx status - failure",
+			false,
+			"",
+			[]authRequest{
+				{
+					"/api/v1/authn",
+					map[string]string{"username": username, "password": password},
+					http.StatusUnauthorized,
+					"preauth_success_without_mfa.json",
+				},
+			},
+			false,
+			"",
+			1,
+			false,
+			"pre-authentication failed",
+		},
+
+		{
+			"PreAuth MFA required with non-2xx status - failure",
+			false,
+			"",
+			[]authRequest{
+				{
+					"/api/v1/authn",
+					map[string]string{"username": username, "password": password},
+					http.StatusUnauthorized,
+					"preauth_push_mfa_required.json",
+				},
+			},
+			false,
+			"",
+			1,
+			false,
+			"pre-authentication failed",
+		},
 	}
 	commonAuthTest(authTests, t)
 }
@@ -472,6 +516,36 @@ func TestOktaAuthMFA(t *testing.T) {
 
 func TestOktaAuthPushMFA(t *testing.T) {
 	authTests := []authTest{
+		{
+			"Auth with push MFA initial HTTP error - failure",
+			true,
+			"",
+			[]authRequest{
+				{
+					"/api/v1/authn",
+					map[string]string{"username": username, "password": password},
+					http.StatusOK,
+					"preauth_push_mfa_required.json",
+				},
+				{
+					fmt.Sprintf("/api/v1/authn/factors/%s/verify", pushFID),
+					map[string]string{"fid": pushFID, "stateToken": stateToken, "passCode": ""},
+					http.StatusInternalServerError,
+					"empty.json",
+				},
+				{
+					"/api/v1/authn/cancel",
+					map[string]string{"stateToken": stateToken},
+					http.StatusOK,
+					"empty.json",
+				},
+			},
+			false,
+			"",
+			1,
+			false,
+			authApi.ErrPushFailed.Error(),
+		},
 		{
 			"Auth with push MFA required - success",
 			true,
@@ -1692,4 +1766,10 @@ func TestOktaAuthMFAFallback(t *testing.T) {
 		},
 	}
 	commonAuthTest(authTests, t)
+}
+
+func TestMFAFailedErrorSentinels(t *testing.T) {
+	assert.ErrorIs(t, mfaFailedError("TOTP"), authApi.ErrTOTPFailed)
+	assert.ErrorIs(t, mfaFailedError("push"), authApi.ErrPushFailed)
+	assert.ErrorIs(t, mfaFailedError("Push"), authApi.ErrPushFailed)
 }

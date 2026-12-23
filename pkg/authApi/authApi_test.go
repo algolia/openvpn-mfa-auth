@@ -11,6 +11,7 @@
 package authApi
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -206,4 +207,10 @@ func TestApiParseError(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestParseErrorPreservesWrappedError(t *testing.T) {
+	sentinel := errors.New("sentinel")
+	err := ParseError(fmt.Errorf("wrapped: %w", sentinel), 1, 2)
+	assert.ErrorIs(t, err, sentinel)
 }

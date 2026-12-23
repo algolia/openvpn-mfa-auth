@@ -72,6 +72,12 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			continue
 		}
 
+		if !checkFilePerm(cfgFile) {
+			log.Error().Msgf("Refusing to use config file \"%s\": it must not be writable or executable by group and must not be accessible by others.",
+				cfgFile)
+			return errors.New("config file permissions are too open")
+		}
+
 		// should never fail as err would be not nil only if cfgFile is not a string (or a []byte, a Reader)
 		cfg, err := ini.Load(cfgFile)
 		if err != nil {
@@ -81,10 +87,12 @@ func (validator *OpenVPNValidator) readConfigFile() error {
 			return err
 		}
 
-		log.DefaultLogger.Level = log.ParseLevel(
-			cfg.Section("General").Key("LogLevel").In(
-				log.DefaultLogger.Level.String(),
-				[]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}))
+		if !validator.logLevelForced {
+			log.DefaultLogger.Level = log.ParseLevel(
+				cfg.Section("General").Key("LogLevel").In(
+					log.DefaultLogger.Level.String(),
+					[]string{"TRACE", "DEBUG", "INFO", "WARN", "WARNING", "ERROR"}))
+		}
 
 		apiConfig := &authApi.APIConfig{
 			Provider:            "",
@@ -181,6 +189,12 @@ func (validator *OpenVPNValidator) loadPinset() error {
 
 		if info.IsDir() {
 			continue
+		}
+
+		if !checkFilePerm(pinsetFile) {
+			log.Error().Msgf("Refusing to use pinset file \"%s\": it must not be writable or executable by group and must not be accessible by others.",
+				pinsetFile)
+			return errors.New("pinset file permissions are too open")
 		}
 
 		pinset, err := os.ReadFile(pinsetFile)

@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/phuslu/log"
@@ -69,18 +70,82 @@ func (validator *OpenVPNValidator) checkControlFilePerm() error {
 		return errors.New("unknown control file")
 	}
 
-	if !checkNotWritable(validator.controlFile) {
-		log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be writable by non-owners.",
-			validator.controlFile)
-		return errors.New("control file writable by non-owners")
+	fileInfo, err := os.Lstat(validator.controlFile)
+	switch {
+	case err == nil:
+		if fileInfo.Mode()&os.ModeSymlink != 0 {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be a symbolic link.",
+				validator.controlFile)
+			return errors.New("control file is a symbolic link")
+		}
+		if !fileInfo.Mode().IsRegular() {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must be a regular file.",
+				validator.controlFile)
+			return errors.New("control file is not a regular file")
+		}
+		if !modeNotWritable(fileInfo.Mode()) {
+			log.Error().Msgf("Refusing to authenticate. The file \"%s\" must not be writable by non-owners.",
+				validator.controlFile)
+			return errors.New("control file writable by non-owners")
+		}
+	case errors.Is(err, os.ErrNotExist):
+		// OpenVPN normally creates the control file, but allow creating it
+		// when the parent directory passes the same safety checks.
+	default:
+		log.Error().Msgf("Cannot inspect OpenVPN control file \"%s\": %s",
+			validator.controlFile, err)
+		return errors.New("cannot inspect control file")
 	}
+
 	dirName := filepath.Dir(validator.controlFile)
-	if !checkNotWritable(dirName) {
-		log.Error().Msgf("Refusing to authenticate. The directory containing the file \"%s\" must not be writable by non-owners.",
-			validator.controlFile)
-		return errors.New("control file dir writable by non-owners")
+	if err := checkControlFileDir(dirName); err != nil {
+		log.Error().Msgf("Refusing to authenticate. The directory containing the file \"%s\" is unsafe: %s",
+			validator.controlFile, err)
+		return err
 	}
 	return nil
+}
+
+// checkControlFileDir validates the control file's directory and every
+// ancestor up to the filesystem root so a writable ancestor cannot replace
+// the directory between validation and opening the file.
+func checkControlFileDir(dirName string) error {
+	resolved, err := filepath.EvalSymlinks(dirName)
+	if err != nil {
+		return errors.New("cannot inspect control file directory")
+	}
+	abs, err := filepath.Abs(resolved)
+	if err != nil {
+		return errors.New("cannot inspect control file directory")
+	}
+	info, err := os.Stat(abs)
+	if err != nil || !info.IsDir() || !ownerTrusted(info) || !modeNotWritable(info.Mode()) {
+		return errors.New("control file dir writable by non-owners")
+	}
+
+	for parent := filepath.Dir(abs); ; parent = filepath.Dir(parent) {
+		parentInfo, err := os.Stat(parent)
+		if err != nil || !parentInfo.IsDir() || !ownerTrusted(parentInfo) {
+			return errors.New("unsafe control file directory ancestry")
+		}
+		mode := parentInfo.Mode()
+		if mode.Perm()&0o022 != 0 && mode&os.ModeSticky == 0 {
+			return errors.New("control file ancestor writable by non-owners")
+		}
+		if parent == filepath.Dir(parent) {
+			break
+		}
+	}
+	return nil
+}
+
+// ownerTrusted reports whether a path is owned by root or the current user.
+func ownerTrusted(info os.FileInfo) bool {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return true
+	}
+	return st.Uid == 0 || int(st.Uid) == os.Geteuid()
 }
 
 // get an env var by its name, returns the fallback if not found
@@ -102,21 +167,28 @@ func checkUsernameFormat(name string) bool {
 	return usernameRegex.MatchString(name)
 }
 
-// Check that path is not group or other writable
-func checkNotWritable(path string) bool {
-	sIWGRP := 0b000010000 // Group write permissions
-	sIWOTH := 0b000000010 // Other write permissions
+func modeNotWritable(mode os.FileMode) bool {
+	return mode.Perm()&0o022 == 0
+}
 
+// checkFilePerm ensures a secret/config file is not writable or executable by
+// the group and not accessible at all by other users. Group read is allowed so
+// files can be shared with the OpenVPN group (0640).
+func checkFilePerm(path string) bool {
 	fileInfo, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
+	return fileInfo.Mode().Perm()&0o037 == 0
+}
 
-	fileMode := fileInfo.Mode().Perm()
-	if int(fileMode)&sIWGRP == sIWGRP || int(fileMode)&sIWOTH == sIWOTH {
+// Check that path is not group or other writable
+func checkNotWritable(path string) bool {
+	fileInfo, err := os.Stat(path)
+	if err != nil {
 		return false
 	}
-	return true
+	return modeNotWritable(fileInfo.Mode())
 }
 
 // remove all empty strings from string slice

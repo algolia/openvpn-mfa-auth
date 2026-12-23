@@ -59,6 +59,13 @@ Config files for openvpn-mfa-auth, openvpn-mfa-auth-cli and libopenvpn-mfa-auth
 %setup -q -n %{name}-%{version}
 tar xf %{SOURCE1}
 
+%post -n openvpn-mfa-auth-common
+for file in /etc/openvpn-mfa-auth/pinset.cfg /etc/openvpn-mfa-auth/api.ini; do
+  if [ -f "$file" ]; then
+    chmod g-wx,o-rwx "$file" || :
+  fi
+done
+
 %build
 make
 
@@ -72,7 +79,7 @@ make DESTDIR=%{buildroot} LIB_PREFIX=%{_libdir} install
 
 %files -n openvpn-mfa-auth-common
 %dir /etc/openvpn-mfa-auth/
-%attr(0644,root,root) %config(noreplace) /etc/openvpn-mfa-auth/pinset.cfg
+%attr(0640,root,root) %config(noreplace) /etc/openvpn-mfa-auth/pinset.cfg
 %attr(0640,root,root) %config(noreplace) /etc/openvpn-mfa-auth/api.ini
 
 %files -n openvpn-mfa-auth-cli

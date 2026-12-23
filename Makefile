@@ -37,7 +37,14 @@ CPLUGIN_LDFLAGS := $(LDFLAGS) -Wl,-install_name,openvpn-plugin-mfa-auth.so
 endif
 LIB_FLAGS := -trimpath -buildmode=c-shared $(LIB_LDFLAGS)
 
+ifeq ($(UNAME_S),Linux)
+CPLUGIN_TEST_LDFLAGS := -ldl
+else
+CPLUGIN_TEST_LDFLAGS :=
+endif
+
 PKG_SRC := $(shell ls pkg/*/*.go | grep -v "_test.go")
+GO_SOURCES := $(shell ls pkg/*/*.go cmd/*/*.go lib/*.go) go.mod go.sum
 PLUGIN_DEPS := $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.o openvpn-plugin.h
 
 .PHONY: all
@@ -68,7 +75,12 @@ $(BUILDDIR)/libopenvpn-mfa-auth.so: lib/libopenvpn-mfa-auth.go $(PKG_SRC) | $(BU
 plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so $(BUILDDIR)/openvpn-plugin-mfa-auth.so
 
 .PHONY: test
-test: $(BUILDDIR)/cover.out
+test: $(BUILDDIR)/cover.out test-c-plugin
+
+.PHONY: test-c-plugin
+test-c-plugin: $(BUILDDIR)/libopenvpn-mfa-auth.so testing/cplugin/control_file_test.c openvpn-plugin-mfa-auth.c
+	$(CC) -I. -I./build -Wall -Wextra -Werror -o $(BUILDDIR)/cplugin-control-file-test testing/cplugin/control_file_test.c $(CPLUGIN_TEST_LDFLAGS)
+	$(BUILDDIR)/cplugin-control-file-test
 
 .PHONY: coverage
 coverage: $(BUILDDIR)/coverage.html
@@ -82,10 +94,10 @@ badge: $(BUILDDIR)/cover-badge.out
 	/tmp/gobadge -filename=$(BUILDDIR)/cover-badge.out
 
 # Run tests that generates the cover.out
-$(BUILDDIR)/cover.out: | $(BUILDDIR)
+$(BUILDDIR)/cover.out: $(GO_SOURCES) | $(BUILDDIR)
 	# Ensure tests wont fail because of crappy permissions
-	chmod -R g-w,o-w testing/fixtures
-	go test ./pkg/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
+	chmod -R go-rwx testing/fixtures
+	go test ./pkg/... ./cmd/... ./lib/... -v -cover -coverprofile=$(BUILDDIR)/cover.out -covermode=atomic -coverpkg=./pkg/...
 
 # Creates the coverage.html
 $(BUILDDIR)/coverage.html: $(BUILDDIR)/cover.out
@@ -99,8 +111,15 @@ $(BUILDDIR)/cover-badge.out: $(BUILDDIR)/cover.out
 # You'll need to install golangci-lint and cppcheck
 # see https://github.com/danmar/cppcheck#packages
 # https://github.com/golangci/golangci-lint#install-golangci-lint
+ifeq ($(UNAME_S),Linux)
+LINT_TARGETS := golang-lint cpp-lint gcc-analyzer
+else
+# gcc is clang on macOS and does not support -fanalyzer
+LINT_TARGETS := golang-lint cpp-lint
+endif
+
 .PHONY: lint
-lint: golang-lint cpp-lint gcc-analyzer
+lint: $(LINT_TARGETS)
 
 .PHONY: golang-lint
 golang-lint:
@@ -124,10 +143,14 @@ install: all
 	$(INSTALL) -m644 $(BUILDDIR)/libopenvpn-mfa-auth.h $(DESTDIR)/usr/include/
 	$(INSTALL) -m644 $(BUILDDIR)/openvpn-plugin-mfa-auth.so $(DESTDIR)/$(LIB_PREFIX)/$(PLUGIN_DIR)/
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg ]; then \
-		$(INSTALL) -m644 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
+		$(INSTALL) -m640 config/pinset.cfg $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
+	else \
+		chmod g-wx,o-rwx $(DESTDIR)/etc/openvpn-mfa-auth/pinset.cfg; \
 	fi
 	if [ ! -f $(DESTDIR)/etc/openvpn-mfa-auth/api.ini ]; then \
 		$(INSTALL) -m640 config/api.ini.inc $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \
+	else \
+		chmod g-wx,o-rwx $(DESTDIR)/etc/openvpn-mfa-auth/api.ini; \
 	fi
 
 .PHONY: clean

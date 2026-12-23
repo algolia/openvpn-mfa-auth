@@ -13,13 +13,16 @@ package validator
 import "gopkg.in/algolia/openvpn-auth-okta.v3/pkg/OAtest"
 
 const (
-	// used in TestWriteControlFile
-	controlFile  string = "../../testing/fixtures/validator/control_file"
 	testTLSPort  string = "2447"
 	oktaEndpoint string = "https://" + OAtest.TLSHost + ":" + testTLSPort
 	duoEndpoint  string = "https://" + OAtest.TLSHost + ":" + testTLSPort
 	token        string = "12345"
 )
+
+// controlFile points at a temporary file created by TestMain in a safe
+// directory so control-file permission checks do not depend on repository
+// ancestor permissions.
+var controlFile string
 
 var setupEnv = map[string]string{
 	"username":          "dade.murphy",

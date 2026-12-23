@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -231,7 +230,7 @@ func (auth *OktaAuthApi) doAuthFirstStep(factor AuthFactor, stateToken string, f
 			factor.Provider,
 			ftype,
 			errorSummary,
-			fmt.Errorf("%s MFA failed", ftype))
+			mfaFailedError(ftype))
 	}
 
 	return parseAuthResponse(apiRes)
@@ -244,7 +243,8 @@ func (auth *OktaAuthApi) waitForPush(factor AuthFactor, stateToken string) (auth
 
 	for checkCount := 0; checkCount == 0 || authRes.Result == "WAITING"; checkCount++ {
 		if checkCount >= auth.ProviderConfig.MFAPushMaxRetries {
-			return AuthResponse{}, fmt.Errorf("%s %w", factor.Provider, errors.New("push MFA timeout"))
+			return AuthResponse{}, fmt.Errorf("%s %w", factor.Provider,
+				newMFAError("push MFA timeout", authApi.ErrPushFailed))
 		}
 
 		time.Sleep(time.Duration(auth.ProviderConfig.MFAPushDelaySeconds) * time.Second)
@@ -257,7 +257,7 @@ func (auth *OktaAuthApi) waitForPush(factor AuthFactor, stateToken string) (auth
 			return AuthResponse{}, fmt.Errorf("%s push MFA invalid HTTP status code %d, %w",
 				factor.Provider,
 				code,
-				errors.New("push MFA failed"))
+				authApi.ErrPushFailed)
 		}
 
 		authRes, err = parseAuthResponse(apiRes)

@@ -14,51 +14,73 @@ CLI tool to test/request MFA validation against the configured provider
 package main
 
 import (
+	"errors"
 	"flag"
 	"os"
 
 	"gopkg.in/algolia/openvpn-auth-okta.v3/pkg/validator"
 )
 
-var (
-	debug    *bool
-	deferred *bool
-)
-
 type OpenVPNValidator = validator.OpenVPNValidator
 
-func main() {
-	logLevel := "INFO"
-	debug = flag.Bool("d", false, "enable debugging")
-	trace := flag.Bool("dd", false, "enable heavy debugging")
-	deferred = flag.Bool("deferred", false, "does this run as a deferred OpenVPN plugin")
-	flag.Parse()
-	args := flag.Args()
+type validatorConfig struct {
+	configFile string
+	pinsetFile string
+}
 
-	if *debug {
-		logLevel = "DEBUG"
+func run(argv []string) int {
+	return runWithConfig(argv, validatorConfig{})
+}
+
+func runWithConfig(argv []string, cfg validatorConfig) int {
+	fs := flag.NewFlagSet("openvpn-mfa-auth", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	debug := fs.Bool("d", false, "enable debugging")
+	trace := fs.Bool("dd", false, "enable heavy debugging")
+	deferred := fs.Bool("deferred", false, "does this run as a deferred OpenVPN plugin")
+	if err := fs.Parse(argv); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
 	}
-	if *trace {
-		logLevel = "TRACE"
+	args := fs.Args()
+
+	var authValidator *OpenVPNValidator
+	switch {
+	case *trace:
+		authValidator = validator.New("TRACE")
+	case *debug:
+		authValidator = validator.New("DEBUG")
+	default:
+		authValidator = validator.New()
+	}
+	if cfg.configFile != "" {
+		authValidator.SetConfigFile(cfg.configFile)
+	}
+	if cfg.pinsetFile != "" {
+		authValidator.SetPinsetFile(cfg.pinsetFile)
 	}
 
-	authValidator := validator.New(logLevel)
 	if res := authValidator.Setup(*deferred, args, nil); !res {
 		if *deferred {
-			os.Exit(0)
-		} else {
-			os.Exit(1)
+			return 0
 		}
+		return 1
 	}
 
 	err := authValidator.Authenticate()
 	if *deferred {
 		authValidator.WriteControlFile()
-		os.Exit(0)
+		return 0
 	}
 	// from here, in "Script Plugins" mode
 	if err == nil {
-		os.Exit(0)
+		return 0
 	}
-	os.Exit(1)
+	return 1
+}
+
+func main() {
+	os.Exit(run(os.Args[1:]))
 }

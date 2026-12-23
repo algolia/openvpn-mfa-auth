@@ -23,6 +23,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -85,9 +86,10 @@ func newPinnedServerCert(t *testing.T, caCert *x509.Certificate, caKey *ecdsa.Pr
 	}
 }
 
-// startPinTestServer starts a local TLS HTTP server that presents certs in
-// order for successive handshakes, repeating the last one once exhausted.
-func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
+// startPinTestServerWithHandler starts a local TLS HTTP server that presents
+// certs in order for successive handshakes, repeating the last one once
+// exhausted.
+func startPinTestServerWithHandler(t *testing.T, handler http.Handler, certs ...tls.Certificate) string {
 	t.Helper()
 	require.NotEmpty(t, certs)
 
@@ -106,10 +108,7 @@ func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
 		},
 	}
 	srv := &http.Server{
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte("{}"))
-		}),
+		Handler:      handler,
 		ReadTimeout:  time.Second,
 		WriteTimeout: time.Second,
 	}
@@ -119,6 +118,62 @@ func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
 		_ = ln.Close()
 	})
 	return "https://" + ln.Addr().String()
+}
+
+// startPinTestServer starts a local TLS HTTP server that responds 200 to every
+// request.
+func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
+	t.Helper()
+	return startPinTestServerWithHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("{}"))
+	}), certs...)
+}
+
+func newTrustedCAEndEntityCert(t *testing.T, caCert *x509.Certificate, caKey *ecdsa.PrivateKey, serial int64, chain ...[]byte) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(serial),
+		Subject:               pkix.Name{CommonName: "127.0.0.1"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, &key.PublicKey, caKey)
+	require.NoError(t, err)
+
+	certs := append([][]byte{der}, chain...)
+	return tls.Certificate{Certificate: certs, PrivateKey: key}
+}
+
+func TestTransportPinningRejectsCATrueLeafWithPinnedExtraCert(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	pinned := newPinnedServerCert(t, caCert, caKey, 7)
+	attackerCert := newTrustedCAEndEntityCert(t, caCert, caKey, 8, pinned.tlsCert.Certificate[0])
+
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+
+	url := startPinTestServer(t, attackerCert)
+	client, err := (&APIConfig{
+		Url:       url,
+		AssertPin: []string{pinned.pin},
+		rootCAs:   roots,
+	}).ApiInitPool()
+	require.NoError(t, err)
+
+	resp, err := client.Get(url)
+	assert.Nil(t, resp)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "server pubkey does not match pinned keys")
+	}
 }
 
 func TestTransportPinning(t *testing.T) {
@@ -202,4 +257,38 @@ func TestTransportPinningOnReconnect(t *testing.T) {
 	if assert.Error(t, err) {
 		assert.Contains(t, err.Error(), "server pubkey does not match pinned keys")
 	}
+}
+
+func TestTransportRefusesRedirects(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	pinned := newPinnedServerCert(t, caCert, caKey, 6)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+
+	var targetHits atomic.Int64
+	targetURL := startPinTestServerWithHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		targetHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}), pinned.tlsCert)
+	sourceURL := startPinTestServerWithHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, targetURL+"/target", http.StatusTemporaryRedirect)
+	}), pinned.tlsCert)
+
+	client, err := (&APIConfig{
+		Url:       sourceURL,
+		AssertPin: []string{pinned.pin},
+		rootCAs:   roots,
+	}).ApiInitPool()
+	require.NoError(t, err)
+
+	resp, err := client.Post(sourceURL, "application/json", strings.NewReader(`{"password":"secret"}`))
+	if resp != nil {
+		assert.Equal(t, http.StatusTemporaryRedirect, resp.StatusCode)
+		_ = resp.Body.Close()
+	}
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "refusing to follow redirect")
+	}
+	assert.Zero(t, targetHits.Load())
 }

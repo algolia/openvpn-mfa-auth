@@ -90,14 +90,20 @@ import "C"
 
 type PluginEnv = validator.PluginEnv
 
-func RunValidator(pluginEnv *PluginEnv) {
+func runValidator(pluginEnv *PluginEnv, configFile, pinsetFile string) {
 	v := validator.New()
+	v.SetConfigFile(configFile)
+	v.SetPinsetFile(pinsetFile)
 	if res := v.Setup(true, nil, pluginEnv); !res {
 		// Setup already wrote the failure result to the control file.
 		return
 	}
 	_ = v.Authenticate()
 	v.WriteControlFile()
+}
+
+func RunValidator(pluginEnv *PluginEnv) {
+	runValidator(pluginEnv, "", "")
 }
 
 //export OpenVPNMfaAuth
