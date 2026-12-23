@@ -130,6 +130,52 @@ func startPinTestServer(t *testing.T, certs ...tls.Certificate) string {
 	}), certs...)
 }
 
+func newTrustedCAEndEntityCert(t *testing.T, caCert *x509.Certificate, caKey *ecdsa.PrivateKey, serial int64, chain ...[]byte) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(serial),
+		Subject:               pkix.Name{CommonName: "127.0.0.1"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, &key.PublicKey, caKey)
+	require.NoError(t, err)
+
+	certs := append([][]byte{der}, chain...)
+	return tls.Certificate{Certificate: certs, PrivateKey: key}
+}
+
+func TestTransportPinningRejectsCATrueLeafWithPinnedExtraCert(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	pinned := newPinnedServerCert(t, caCert, caKey, 7)
+	attackerCert := newTrustedCAEndEntityCert(t, caCert, caKey, 8, pinned.tlsCert.Certificate[0])
+
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+
+	url := startPinTestServer(t, attackerCert)
+	client, err := (&APIConfig{
+		Url:       url,
+		AssertPin: []string{pinned.pin},
+		rootCAs:   roots,
+	}).ApiInitPool()
+	require.NoError(t, err)
+
+	resp, err := client.Get(url)
+	assert.Nil(t, resp)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "server pubkey does not match pinned keys")
+	}
+}
+
 func TestTransportPinning(t *testing.T) {
 	caCert, caKey := newTestCA(t)
 	pinned := newPinnedServerCert(t, caCert, caKey, 2)
