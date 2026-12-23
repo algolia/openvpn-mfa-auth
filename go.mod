@@ -3,16 +3,6 @@ module gopkg.in/algolia/openvpn-auth-okta.v3
 go 1.27
 
 require (
-	github.com/duosecurity/duo_api_golang v0.3.0
-	github.com/go-playground/validator/v10 v10.30.6
-	github.com/google/uuid v1.6.0
-	github.com/phuslu/log v1.0.139
-	golang.org/x/sys v0.51.0
-	gopkg.in/h2non/gock.v1 v1.1.2
-	gopkg.in/ini.v1 v1.68.0
-)
-
-require (
 	github.com/PuerkitoBio/rehttp v1.4.0 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.19 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.19 // indirect
@@ -42,5 +32,12 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.51.1
 	github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.82.2
 	github.com/aws/smithy-go v1.31.2
+	github.com/duosecurity/duo_api_golang v0.3.0
+	github.com/go-playground/validator/v10 v10.30.6
+	github.com/google/uuid v1.6.0
+	github.com/phuslu/log v1.0.140
 	github.com/stretchr/testify v1.12.1
+	golang.org/x/sys v0.51.0
+	gopkg.in/h2non/gock.v1 v1.1.2
+	gopkg.in/ini.v1 v1.68.0
 )
